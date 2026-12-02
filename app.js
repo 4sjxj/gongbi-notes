@@ -574,13 +574,23 @@
       </div>`).join('');
   }
 
+  function openPlayer(t) {
+    if (!t) { toast('先加一首歌'); return; }
+    $('player-title').textContent = t.name;
+    $('player-open').href = 'https://music.163.com/song?id=' + t.id;
+    $('m-frame').src = 'https://music.163.com/outchain/player?type=2&id=' + t.id + '&auto=0&height=90';
+    $('player-sheet').hidden = false;
+  }
+
   function playTrack(i, autoplay) {
     if (!tracks.length) return;
     trackIndex = (i + tracks.length) % tracks.length;
     const t = tracks[trackIndex];
     const audio = $('m-audio');
     audio.src = musicSrc(t.id);
-    if (autoplay !== false) audio.play().catch(() => {});
+    if (autoplay !== false) {
+      audio.play().catch(() => { openPlayer(t); });
+    }
     paintMusic();
     renderPlaylist();
   }
@@ -614,16 +624,23 @@
     const audio = $('m-audio');
     if (!tracks.length) { toast('先加一首歌'); return; }
     if (!audio.src) { playTrack(trackIndex, true); return; }
-    if (audio.paused) audio.play().catch(() => toast('这首歌暂时播不了，换一首')); else audio.pause();
+    if (audio.paused) audio.play().catch(() => openPlayer(tracks[trackIndex])); else audio.pause();
     setTimeout(paintMusic, 60);
   });
   $('m-next').addEventListener('click', () => playTrack(trackIndex + 1, true));
   $('m-open').addEventListener('click', () => { renderPlaylist(); $('music-sheet').hidden = false; });
+  $('music-bar').addEventListener('click', (e) => {
+    if (e.target.closest('.m-text') || e.target.closest('.m-disc')) openPlayer(tracks[trackIndex]);
+  });
   $('music-close').addEventListener('click', () => { $('music-sheet').hidden = true; });
   $('m-audio').addEventListener('ended', () => playTrack(trackIndex + 1, true));
   $('m-audio').addEventListener('play', paintMusic);
   $('m-audio').addEventListener('pause', paintMusic);
-  $('m-audio').addEventListener('error', () => { if ($('m-audio').src) toast('这首歌暂时播不了，换一首试试'); paintMusic(); });
+  $('m-audio').addEventListener('error', () => {
+    if ($('m-audio').src) { toast('直链播不了，已切到网易云官方播放器'); openPlayer(tracks[trackIndex]); }
+    paintMusic();
+  });
+  $('player-close').addEventListener('click', () => { $('player-sheet').hidden = true; });
   $('music-list').addEventListener('click', (e) => {
     const del = e.target.closest('[data-del]');
     if (del) {
