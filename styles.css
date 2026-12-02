@@ -318,3 +318,42 @@ a.music-row:hover { background: #fff8fa; }
 .modal-card h3 { margin: 0 0 10px; font-size: 18px; }
 .modal-card p { margin: 0 0 12px; font-size: 14px; color: #3a3a3c; line-height: 1.6; }
 .modal-card .link { display: block; margin: 10px auto 0; }
+
+/* ---------- 微博式动态卡片 ---------- */
+.post {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 18px; padding: 14px 16px; cursor: pointer;
+}
+.post-head { display: flex; align-items: center; gap: 10px; }
+.avatar {
+  flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; font-size: 15px;
+  background: linear-gradient(135deg, #ff5f8f, #ffb3c1);
+}
+.post-who { flex: 1; min-width: 0; }
+.post-name { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.tag { font-size: 11px; color: #ff5f8f; border: 1px solid #ffd0dc; border-radius: 6px; padding: 1px 5px; font-weight: 400; }
+.post-time { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.post-title { margin: 10px 0 2px; font-size: 17px; font-weight: 700; }
+.post-text { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: #2c2c2e; white-space: pre-wrap; word-break: break-word; }
+.post-img {
+  display: block; width: 100%; margin-top: 10px; border-radius: 12px;
+  max-height: 420px; object-fit: cover; background: #f2f2f7;
+}
+.post-foot {
+  display: flex; gap: 22px; margin-top: 12px; padding-top: 10px;
+  border-top: 1px solid var(--line); font-size: 14px; color: var(--muted);
+}
+.act, .act-static {
+  border: 0; background: transparent; padding: 0; font-size: 14px;
+  color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+}
+.act.on { color: #ff5f8f; }
+.like-row { margin: 12px 0 4px; }
+.like-row .act { font-size: 16px; }
+
+.editor-image, .reader-image { margin-top: 12px; }
+.editor-image img, .reader-image img {
+  width: 100%; border-radius: 12px; display: block; max-height: 420px; object-fit: cover;
+}
+.editor-image .link { margin-top: 6px; }

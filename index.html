@@ -133,6 +133,14 @@
       <input id="note-title" class="note-title" placeholder="标题" />
       <textarea id="note-body" class="note-body" placeholder="开始记录…"></textarea>
       <div class="sheet-actions">
+        <button class="btn small ghost" id="pick-image">添加图片</button>
+        <input id="note-image" type="file" accept="image/*" hidden />
+      </div>
+      <div id="editor-image-preview" class="editor-image" hidden>
+        <img id="editor-image-el" alt="" />
+        <button class="link" id="remove-image">移除这张图</button>
+      </div>
+      <div class="sheet-actions">
         <button class="btn danger ghost" id="editor-delete" hidden>删除这条笔记</button>
       </div>
       <div id="own-comments" class="comments" hidden>
@@ -153,6 +161,11 @@
       <h2 class="reader-title" id="reader-title">—</h2>
       <p class="reader-meta" id="reader-meta"></p>
       <div class="reader-body" id="reader-body"></div>
+      <div id="reader-image" class="reader-image" hidden><img id="reader-image-el" alt="" /></div>
+
+      <div class="like-row">
+        <button class="act" id="reader-like">♡ <span>0</span></button>
+      </div>
 
       <h3 class="sub">留言</h3>
       <div id="comment-list" class="comments-list"><p class="empty">还没有留言，说两句？</p></div>

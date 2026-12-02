@@ -210,32 +210,94 @@
   /* ---------------- 我的笔记 ---------------- */
   async function loadNotes() {
     const { data, error } = await client.from('notes')
-      .select('id, title, content, updated_at')
+      .select('id, owner, title, content, image_path, updated_at')
       .eq('owner', me.id)
       .order('updated_at', { ascending: false });
     if (error) { toast(friendlyError(error)); return; }
     state.notes = data || [];
+    state.noteStats = await statsFor(state.notes.map((n) => n.id));
     renderNotes();
+  }
+
+  function avatar(name) {
+    return '<span class="avatar">' + esc(((name || '我').slice(0, 1))) + '</span>';
+  }
+
+  function postCard(n, o) {
+    o = o || {};
+    return `
+      <article class="post" data-post="${esc(n.id)}">
+        <div class="post-head">
+          ${avatar(o.name)}
+          <div class="post-who">
+            <div class="post-name">${esc(o.name || '好友')}${o.mine ? '<span class="tag">我</span>' : ''}</div>
+            <div class="post-time">${fmtTime(n.updated_at)}</div>
+          </div>
+        </div>
+        ${n.title ? `<h3 class="post-title">${esc(n.title)}</h3>` : ''}
+        ${n.content ? `<p class="post-text">${esc(n.content)}</p>` : ''}
+        ${n.image_path ? `<img class="post-img" src="${esc(n.image_path)}" alt="" loading="lazy" />` : ''}
+        <div class="post-foot">
+          <button class="act ${o.liked ? 'on' : ''}" data-like="${esc(n.id)}">${o.liked ? '♥' : '♡'} <span>${o.likes || 0}</span></button>
+          <span class="act-static">💬 <span>${o.comments || 0}</span></span>
+        </div>
+      </article>`;
+  }
+
+  async function statsFor(ids) {
+    const list = (ids || []).filter(Boolean);
+    if (!list.length) return { likeCount: {}, liked: {}, cCount: {} };
+    const [l, c] = await Promise.all([
+      client.from('likes').select('note_id, user_id').in('note_id', list),
+      client.from('comments').select('note_id').in('note_id', list)
+    ]);
+    const likeCount = {}, liked = {}, cCount = {};
+    ((l && l.data) || []).forEach((r) => {
+      likeCount[r.note_id] = (likeCount[r.note_id] || 0) + 1;
+      if (r.user_id === me.id) liked[r.note_id] = true;
+    });
+    ((c && c.data) || []).forEach((r) => { cCount[r.note_id] = (cCount[r.note_id] || 0) + 1; });
+    return { likeCount, liked, cCount };
+  }
+
+  async function toggleLike(noteId, btn) {
+    if (!btn) return;
+    const on = btn.classList.contains('on');
+    const n = parseInt(btn.querySelector('span').textContent, 10) || 0;
+    try {
+      if (on) {
+        const { error } = await client.from('likes').delete().eq('note_id', noteId).eq('user_id', me.id);
+        if (error) throw error;
+        btn.classList.remove('on');
+        btn.innerHTML = '♡ <span>' + Math.max(0, n - 1) + '</span>';
+      } else {
+        const { error } = await client.from('likes').insert({ note_id: noteId, user_id: me.id });
+        if (error) throw error;
+        btn.classList.add('on');
+        btn.innerHTML = '♥ <span>' + (n + 1) + '</span>';
+      }
+    } catch (err) { toast(friendlyError(err)); }
   }
 
   function renderNotes() {
     const box = $('notes-list');
     if (!state.notes.length) {
-      box.innerHTML = '<p class="empty">还没有笔记，点“新建”写第一条。</p>';
+      box.innerHTML = '<p class="empty">还没有动态，点“发布”写第一条。</p>';
       return;
     }
-    box.innerHTML = state.notes.map((n) => `
-      <article class="note-card" data-note="${esc(n.id)}">
-        <h3>${esc(n.title || '无标题')}</h3>
-        <p class="preview">${esc((n.content || '').slice(0, 120) || '（空白笔记）')}</p>
-        <p class="meta"><span>${n.content ? n.content.length + ' 字' : '空白'}</span><span>${fmtTime(n.updated_at)}</span></p>
-      </article>`).join('');
+    const st = state.noteStats || {};
+    box.innerHTML = state.notes.map((n) => postCard(n, {
+      name: (profile && profile.username) || '我', mine: true,
+      likes: (st.likeCount || {})[n.id], liked: (st.liked || {})[n.id], comments: (st.cCount || {})[n.id]
+    })).join('');
   }
 
   $('notes-list').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-note]');
+    const like = e.target.closest('[data-like]');
+    if (like) { toggleLike(like.dataset.like, like); return; }
+    const card = e.target.closest('[data-post]');
     if (!card) return;
-    const note = state.notes.find((n) => n.id === card.dataset.note);
+    const note = state.notes.find((n) => n.id === card.dataset.post);
     if (note) openEditor(note);
   });
 
@@ -244,6 +306,9 @@
   /* ---------------- 编辑器 ---------------- */
   function openEditor(note) {
     state.editorId = note ? note.id : null;
+    state.pickedImage = null;
+    state.currentImage = note ? (note.image_path || null) : null;
+    showEditorImage(state.currentImage);
     $('note-title').value = note ? note.title : '';
     $('note-body').value = note ? note.content : '';
     $('editor-state').textContent = note ? '编辑笔记' : '新建笔记';
@@ -259,6 +324,38 @@
     $('reader-view').hidden = true;
   }
 
+  function showEditorImage(url) {
+    if (url) { $('editor-image-el').src = url; $('editor-image-preview').hidden = false; }
+    else { $('editor-image-el').removeAttribute('src'); $('editor-image-preview').hidden = true; }
+  }
+
+  async function uploadImage(file) {
+    const ext = ((file.name.split('.').pop() || 'jpg').toLowerCase()).replace(/[^a-z0-9]/g, '') || 'jpg';
+    const path = me.id + '/' + Date.now() + '.' + ext;
+    const { error } = await client.storage.from('photos').upload(path, file, {
+      contentType: file.type || 'image/jpeg', upsert: false
+    });
+    if (error) throw error;
+    const { data } = client.storage.from('photos').getPublicUrl(path);
+    return data.publicUrl;
+  }
+
+  $('pick-image').addEventListener('click', () => $('note-image').click());
+  $('note-image').addEventListener('change', (e) => {
+    const f = (e.target.files || [])[0];
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) { toast('图片建议小于 10MB'); return; }
+    state.pickedImage = f;
+    showEditorImage(URL.createObjectURL(f));
+    e.target.value = '';
+  });
+  $('remove-image').addEventListener('click', () => {
+    state.pickedImage = null;
+    state.currentImage = null;
+    $('note-image').value = '';
+    showEditorImage(null);
+  });
+
   $('editor-close').addEventListener('click', closeSheets);
 
   $('editor-save').addEventListener('click', async () => {
@@ -269,14 +366,19 @@
     $('editor-save').disabled = true;
     try {
       const now = new Date().toISOString();
+      let imagePath = state.currentImage || null;
+      if (state.pickedImage) {
+        toast('正在上传图片…');
+        imagePath = await uploadImage(state.pickedImage);
+      }
       if (state.editorId) {
         const { error } = await client.from('notes')
-          .update({ title, content, updated_at: now })
+          .update({ title, content, image_path: imagePath, updated_at: now })
           .eq('id', state.editorId).eq('owner', me.id);
         if (error) throw error;
       } else {
         const { data, error } = await client.from('notes')
-          .insert({ owner: me.id, title, content, updated_at: now })
+          .insert({ owner: me.id, title, content, image_path: imagePath, updated_at: now })
           .select('id').maybeSingle();
         if (error) throw error;
         if (data) state.editorId = data.id;
@@ -340,7 +442,7 @@
 
     const ids = state.friends.map((f) => f.id);
     const { data, error } = await client.from('notes')
-      .select('id, owner, title, content, updated_at')
+      .select('id, owner, title, content, image_path, updated_at')
       .in('owner', ids)
       .order('updated_at', { ascending: false })
       .limit(60);
@@ -352,21 +454,25 @@
 
     const names = {};
     state.friends.forEach((f) => { names[f.id] = f.username; });
-    box.innerHTML = data.map((n) => `
-      <article class="note-card" data-feed="${esc(n.id)}">
-        <h3>${esc(n.title || '无标题')}</h3>
-        <p class="preview">${esc((n.content || '').slice(0, 120) || '（空白笔记）')}</p>
-        <p class="meta"><span>${esc(names[n.owner] || '好友')}</span><span>${fmtTime(n.updated_at)}</span></p>
-      </article>`).join('');
+    state.feed = data;
+    state.feedStats = await statsFor(data.map((n) => n.id));
+    box.innerHTML = data.map((n) => postCard(n, {
+      name: names[n.owner] || '好友',
+      likes: (state.feedStats.likeCount || {})[n.id],
+      liked: (state.feedStats.liked || {})[n.id],
+      comments: (state.feedStats.cCount || {})[n.id]
+    })).join('');
     if (manual) toast('已刷新');
   }
 
   $('feed-list').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-feed]');
+    const like = e.target.closest('[data-like]');
+    if (like) { toggleLike(like.dataset.like, like); return; }
+    const card = e.target.closest('[data-post]');
     if (!card) return;
     client.from('notes')
-      .select('id, owner, title, content, updated_at')
-      .eq('id', card.dataset.feed).maybeSingle()
+      .select('id, owner, title, content, image_path, updated_at')
+      .eq('id', card.dataset.post).maybeSingle()
       .then(({ data, error }) => {
         if (error || !data) { toast(friendlyError(error)); return; }
         openReader(data);
@@ -377,15 +483,31 @@
   async function openReader(note) {
     state.readingNote = note;
     $('reader-title').textContent = note.title || '无标题';
-    $('reader-body').textContent = note.content || '（空白笔记）';
+    $('reader-body').textContent = note.content || '';
+    if (note.image_path) {
+      $('reader-image-el').src = note.image_path;
+      $('reader-image').hidden = false;
+    } else {
+      $('reader-image-el').removeAttribute('src');
+      $('reader-image').hidden = true;
+    }
+    const st = await statsFor([note.id]);
+    const btn = $('reader-like');
+    btn.classList.toggle('on', !!st.liked[note.id]);
+    btn.innerHTML = (st.liked[note.id] ? '♥' : '♡') + ' <span>' + (st.likeCount[note.id] || 0) + '</span>';
+
     const names = await namesFor([note.owner]);
     $('reader-author').textContent = names[note.owner] || '好友的笔记';
-    $('reader-meta').textContent = '更新于 ' + fmtTime(note.updated_at);
+    $('reader-meta').textContent = '发布于 ' + fmtTime(note.updated_at);
     $('comment-input').value = '';
     setMsg('comment-msg', '');
     $('reader-view').hidden = false;
     await loadComments(note.id);
   }
+
+  $('reader-like').addEventListener('click', () => {
+    if (state.readingNote) toggleLike(state.readingNote.id, $('reader-like'));
+  });
 
   $('reader-close').addEventListener('click', closeSheets);
 
