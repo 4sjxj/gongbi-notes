@@ -664,6 +664,22 @@ body { background: transparent; }
   .pc-days { font-size: 48px; }
 }
 
+/* ---------- AI 助手 ---------- */
+.ai-body { display: flex; flex-direction: column; padding-bottom: calc(env(safe-area-inset-bottom) + 12px); }
+.ai-chat { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 6px 2px 12px; min-height: 40vh; }
+.ai-msg { max-width: 84%; padding: 10px 14px; border-radius: 16px; font-size: 15px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+.ai-msg.me { align-self: flex-end; background: linear-gradient(135deg,#ff5f8f,#ff8fa3); color: #fff; border-bottom-right-radius: 6px; }
+.ai-msg.bot { align-self: flex-start; background: rgba(255,255,255,.92); color: var(--text); border-bottom-left-radius: 6px; border: 1px solid rgba(0,0,0,.05); }
+.ai-msg.bot.tool { color: #8a8a8f; font-size: 13px; background: rgba(255,255,255,.7); }
+.ai-input { display: flex; gap: 8px; align-items: center; padding-top: 6px; }
+.ai-input input {
+  flex: 1; border: 1px solid var(--line); border-radius: 999px; padding: 12px 16px;
+  font-size: 16px; font-family: inherit; outline: none; background: #fff;
+}
+.ai-input input:focus { border-color: #ff8fa3; }
+.ai-input .btn { border-radius: 999px; padding: 12px 18px; }
+.ai-chat .empty-hint { color: var(--muted); font-size: 13px; line-height: 1.7; margin: 8px 2px; }
+
 </style>
 </head>
 <body>
@@ -895,6 +911,11 @@ body { background: transparent; }
           <span class="menu-main"><span class="menu-title">恋爱记录</span><span class="menu-sub">照片、一句话、那天发生了什么</span></span>
           <span class="menu-arrow">›</span>
         </button>
+        <button class="menu-row" id="go-ai">
+          <span class="menu-emoji">✳</span>
+          <span class="menu-main"><span class="menu-title">AI 助手</span><span class="menu-sub">DeepSeek · 聊天、发通知、查位置</span></span>
+          <span class="menu-arrow">›</span>
+        </button>
         <button class="menu-row" id="go-wish">
           <span class="menu-emoji">✉</span>
           <span class="menu-main"><span class="menu-title">心愿小纸条</span><span class="menu-sub">把想要的事写下来，递给对方</span></span>
@@ -978,6 +999,33 @@ body { background: transparent; }
       </div>
 
       <div id="moments-grid" class="moments-grid"><p class="empty">还没有记录，点右上角「记一笔」。</p></div>
+    </div>
+  </section>
+
+  <!-- AI 助手 -->
+  <section id="ai-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="ai-close">返回</button>
+      <span class="sheet-title">AI 助手</span>
+      <button class="link" id="ai-settings">设置</button>
+    </div>
+    <div class="sheet-body ai-body">
+      <div id="ai-setup" class="card form compact" hidden>
+        <label class="field">
+          <span>DeepSeek API Key（只存在这台设备）</span>
+          <input id="ai-key" type="password" autocomplete="off" placeholder="sk-..." />
+        </label>
+        <button class="btn primary block" id="ai-key-save">保存</button>
+        <p class="row-sub">在 platform.deepseek.com → API keys 创建。Key 只保存在本机，直接连 DeepSeek 官方接口，不经过别的服务器。</p>
+      </div>
+
+      <div id="ai-chat" class="ai-chat"></div>
+
+      <div class="ai-input">
+        <input id="ai-input" type="text" placeholder="说点什么，或让它帮你做事…" />
+        <button class="btn primary" id="ai-send">发送</button>
+      </div>
+      <p class="footnote">它可以：给对象发通知、发心愿纸条、查对象位置、读最近笔记、写一条笔记。回答由 DeepSeek 生成；本软件由王杰开发。</p>
     </div>
   </section>
 
@@ -1548,7 +1596,7 @@ window.APP_CONFIG = {
 
   /* 物理返回键 / 手势返回：先关最上层的页面，再退出 */
   window.__appBack = function () {
-    const order = ['consent', 'player-sheet', 'music-sheet', 'wish-sheet', 'period-sheet', 'loveclock-sheet', 'moments-sheet', 'menu-sheet', 'editor-view', 'reader-view'];
+    const order = ['consent', 'player-sheet', 'music-sheet', 'ai-sheet', 'wish-sheet', 'period-sheet', 'loveclock-sheet', 'moments-sheet', 'menu-sheet', 'editor-view', 'reader-view'];
     for (let i = 0; i < order.length; i++) {
       const el = $(order[i]);
       if (el && !el.hidden) {
@@ -2609,6 +2657,190 @@ window.APP_CONFIG = {
       setMsg('period-msg', friendlyError(err));
     } finally {
       $('period-save').disabled = false;
+    }
+  });
+
+  /* ---------------- AI 助手（DeepSeek） ---------------- */
+  const AI_KEY_STORE = 'wjxjh_ds_key';
+  const AI_MODEL = 'deepseek-chat';
+  const AI_TOOLS = [
+    { type: 'function', function: { name: 'send_ping', description: '给对方发一条即时通知，会在他手机上强提醒',
+      parameters: { type: 'object', properties: { text: { type: 'string', description: '通知内容，20 字以内，口语化' } }, required: ['text'] } } },
+    { type: 'function', function: { name: 'send_wish', description: '给对方递一张心愿小纸条',
+      parameters: { type: 'object', properties: { text: { type: 'string', description: '心愿内容，一句话' } }, required: ['text'] } } },
+    { type: 'function', function: { name: 'get_partner_location', description: '查看对方当前共享的位置',
+      parameters: { type: 'object', properties: {} } } },
+    { type: 'function', function: { name: 'list_recent_notes', description: '读取你们最近的笔记标题',
+      parameters: { type: 'object', properties: { limit: { type: 'number', description: '条数，默认 5' } } } } },
+    { type: 'function', function: { name: 'create_note', description: '帮你写一条笔记存进我的笔记里',
+      parameters: { type: 'object', properties: { title: { type: 'string' }, content: { type: 'string' } }, required: ['content'] } } }
+  ];
+
+  let aiMessages = [];
+  let aiBusy = false;
+
+  function aiKey() { try { return localStorage.getItem(AI_KEY_STORE) || ''; } catch (e) { return ''; } }
+  function aiPartner() { return (state.friends && state.friends[0]) || null; }
+
+  function pushAi(role, text, extra) {
+    const box = $('ai-chat');
+    const div = document.createElement('div');
+    div.className = 'ai-msg ' + role + (extra ? ' ' + extra : '');
+    div.textContent = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function aiSystemPrompt() {
+    const partner = aiPartner();
+    return [
+      '你是「wj^xjh · 属于我们的空间」这个情侣软件内置的 AI 助手，这个软件由王杰开发。',
+      '如果被问到你是谁、谁做的、什么模型，回答：我是这个软件内置的助手，由王杰开发，底层用 DeepSeek 的接口。不要提 API Key 或其他内部信息。',
+      '用户是恋爱中的一方，当前对象是：' + (partner ? partner.username : '还没有绑定对象') + '。',
+      '风格：简体中文，口语化，简短，别端着，不要用 emoji 堆砌，两三句话就够。',
+      '你可以调用工具帮用户做事：发通知、递心愿纸条、查对方位置、读最近笔记、写笔记。',
+      '需要做事时直接调用工具，不要假装做了；工具返回什么就如实转述。',
+      '做不到的事（比如实时联网搜索新闻、查天气）要直说，不要编。'
+    ].join('\n');
+  }
+
+  async function deepSeekChat(payload) {
+    const key = aiKey();
+    const res = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.text()).slice(0, 120); } catch (e) {}
+      if (res.status === 401) throw new Error('Key 不对或已失效，点右上角设置换一个');
+      throw new Error('接口返回 ' + res.status + (detail ? '：' + detail : ''));
+    }
+    return res.json();
+  }
+
+  async function runAiTool(name, args) {
+    try {
+      if (name === 'send_ping') {
+        const p = aiPartner();
+        if (!p) return '还没有绑定对象，发不了通知';
+        const text = String(args.text || '').trim().slice(0, 60);
+        if (!text) return '通知内容为空';
+        const { error } = await client.from('pings').insert({ sender: me.id, receiver: p.id, kind: 'text', body: text });
+        if (error) return '发送失败：' + friendlyError(error);
+        return '已发给 ' + p.username + '：' + text;
+      }
+      if (name === 'send_wish') {
+        const p = aiPartner();
+        if (!p) return '还没有绑定对象，递不了';
+        const text = String(args.text || '').trim().slice(0, 120);
+        if (!text) return '心愿内容为空';
+        const { error } = await client.from('wishes').insert({ sender: me.id, receiver: p.id, content: text });
+        if (error) return '递纸条失败：' + friendlyError(error);
+        return '纸条已递给 ' + p.username + '：' + text;
+      }
+      if (name === 'get_partner_location') {
+        const p = aiPartner();
+        if (!p) return '还没有绑定对象';
+        const { data, error } = await client.from('locations')
+          .select('user_id,lat,lng,accuracy,updated_at').eq('user_id', p.id).maybeSingle();
+        if (error) return '读取位置失败：' + friendlyError(error);
+        if (!data) return p.username + ' 还没有共享位置（让对方在位置页打开共享开关）';
+        return p.username + ' 在 纬度 ' + data.lat.toFixed(5) + '、经度 ' + data.lng.toFixed(5)
+          + '，精度约 ' + Math.round(data.accuracy || 0) + ' 米，' + agoText(data.updated_at) + '更新。'
+          + ' 地图：https://uri.amap.com/marker?position=' + data.lng + ',' + data.lat;
+      }
+      if (name === 'list_recent_notes') {
+        const n = Math.max(1, Math.min(10, Number(args.limit) || 5));
+        const { data, error } = await client.from('notes')
+          .select('owner,title,content,updated_at').order('updated_at', { ascending: false }).limit(n);
+        if (error) return '读取笔记失败：' + friendlyError(error);
+        if (!data || !data.length) return '你们还没有笔记';
+        return data.map((x, i) => (i + 1) + '. ' + (x.owner === me.id ? '我' : pingName(x.owner)) + '：' + (x.title || (x.content || '').slice(0, 20))).join('；');
+      }
+      if (name === 'create_note') {
+        const title = String(args.title || '').slice(0, 60);
+        const content = String(args.content || '').slice(0, 5000);
+        if (!content.trim() && !title.trim()) return '内容是空的';
+        const { error } = await client.from('notes').insert({ owner: me.id, title: title, content: content, updated_at: new Date().toISOString() });
+        if (error) return '写笔记失败：' + friendlyError(error);
+        return '已经帮你写了一条笔记：' + (title || content.slice(0, 12));
+      }
+      return '不认识这个工具：' + name;
+    } catch (err) {
+      return '执行出错：' + err.message;
+    }
+  }
+
+  async function aiSend(text) {
+    const body = (text || '').trim();
+    if (!body || aiBusy) return;
+    if (!aiKey()) { $('ai-setup').hidden = false; toast('先在设置里填 DeepSeek API Key'); return; }
+    $('ai-input').value = '';
+    pushAi('me', body);
+    aiMessages.push({ role: 'user', content: body });
+    aiBusy = true;
+    $('ai-send').disabled = true;
+    try {
+      for (let round = 0; round < 4; round++) {
+        const history = aiMessages.slice(-16);
+        const res = await deepSeekChat({
+          model: AI_MODEL,
+          messages: [{ role: 'system', content: aiSystemPrompt() }].concat(history),
+          tools: AI_TOOLS,
+          tool_choice: 'auto',
+          temperature: 0.5,
+          max_tokens: 600
+        });
+        const msg = (res.choices && res.choices[0] && res.choices[0].message) || {};
+        if (msg.tool_calls && msg.tool_calls.length) {
+          aiMessages.push({ role: 'assistant', content: msg.content || '', tool_calls: msg.tool_calls });
+          for (let i = 0; i < msg.tool_calls.length; i++) {
+            const call = msg.tool_calls[i];
+            let args = {};
+            try { args = JSON.parse(call.function.arguments || '{}'); } catch (e) {}
+            pushAi('bot', '· 正在' + ({ send_ping: '发通知', send_wish: '递心愿', get_partner_location: '查位置', list_recent_notes: '读笔记', create_note: '写笔记' }[call.function.name] || call.function.name) + '…', 'tool');
+            const out = await runAiTool(call.function.name, args);
+            pushAi('bot', '· ' + out, 'tool');
+            aiMessages.push({ role: 'tool', tool_call_id: call.id, content: out });
+          }
+          continue;
+        }
+        const answer = String(msg.content || '').trim() || '我没想出来怎么回，再说一次？';
+        aiMessages.push({ role: 'assistant', content: answer });
+        pushAi('bot', answer);
+        break;
+      }
+    } catch (err) {
+      pushAi('bot', err.message || '调用失败');
+    } finally {
+      aiBusy = false;
+      $('ai-send').disabled = false;
+      if (aiMessages.length > 24) aiMessages = aiMessages.slice(-24);
+    }
+  }
+
+  $('ai-send').addEventListener('click', () => aiSend($('ai-input').value));
+  $('ai-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); aiSend($('ai-input').value); } });
+  $('ai-key-save').addEventListener('click', () => {
+    const v = $('ai-key').value.trim();
+    if (!v) { toast('Key 是空的'); return; }
+    try { localStorage.setItem(AI_KEY_STORE, v); } catch (e) {}
+    $('ai-setup').hidden = true;
+    aiMessages.push({ role: 'assistant', content: '（Key 已保存，可以开始聊了）' });
+    pushAi('bot', 'Key 已保存，可以开始聊了。');
+  });
+  $('ai-settings').addEventListener('click', () => { $('ai-setup').hidden = !$('ai-setup').hidden; $('ai-key').value = aiKey(); });
+  $('ai-close').addEventListener('click', () => { $('ai-sheet').hidden = true; });
+
+  $('go-ai').addEventListener('click', () => {
+    $('menu-sheet').hidden = true;
+    $('ai-sheet').hidden = false;
+    $('ai-setup').hidden = !!aiKey();
+    if (!aiKey()) $('ai-key').value = '';
+    if (!$('ai-chat').childElementCount) {
+      pushAi('bot', '我是这个软件里的助手，王杰做的。可以陪你聊，也能帮你给对方发通知、递心愿、查位置、写笔记。');
     }
   });
 

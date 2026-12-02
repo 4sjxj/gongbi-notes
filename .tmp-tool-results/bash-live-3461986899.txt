@@ -1,2 +1,0 @@
-cmdline-tools
-cmdline.zip

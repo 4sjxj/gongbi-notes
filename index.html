@@ -235,6 +235,11 @@
           <span class="menu-main"><span class="menu-title">恋爱记录</span><span class="menu-sub">照片、一句话、那天发生了什么</span></span>
           <span class="menu-arrow">›</span>
         </button>
+        <button class="menu-row" id="go-ai">
+          <span class="menu-emoji">✳</span>
+          <span class="menu-main"><span class="menu-title">AI 助手</span><span class="menu-sub">DeepSeek · 聊天、发通知、查位置</span></span>
+          <span class="menu-arrow">›</span>
+        </button>
         <button class="menu-row" id="go-wish">
           <span class="menu-emoji">✉</span>
           <span class="menu-main"><span class="menu-title">心愿小纸条</span><span class="menu-sub">把想要的事写下来，递给对方</span></span>
@@ -318,6 +323,33 @@
       </div>
 
       <div id="moments-grid" class="moments-grid"><p class="empty">还没有记录，点右上角「记一笔」。</p></div>
+    </div>
+  </section>
+
+  <!-- AI 助手 -->
+  <section id="ai-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="ai-close">返回</button>
+      <span class="sheet-title">AI 助手</span>
+      <button class="link" id="ai-settings">设置</button>
+    </div>
+    <div class="sheet-body ai-body">
+      <div id="ai-setup" class="card form compact" hidden>
+        <label class="field">
+          <span>DeepSeek API Key（只存在这台设备）</span>
+          <input id="ai-key" type="password" autocomplete="off" placeholder="sk-..." />
+        </label>
+        <button class="btn primary block" id="ai-key-save">保存</button>
+        <p class="row-sub">在 platform.deepseek.com → API keys 创建。Key 只保存在本机，直接连 DeepSeek 官方接口，不经过别的服务器。</p>
+      </div>
+
+      <div id="ai-chat" class="ai-chat"></div>
+
+      <div class="ai-input">
+        <input id="ai-input" type="text" placeholder="说点什么，或让它帮你做事…" />
+        <button class="btn primary" id="ai-send">发送</button>
+      </div>
+      <p class="footnote">它可以：给对象发通知、发心愿纸条、查对象位置、读最近笔记、写一条笔记。回答由 DeepSeek 生成；本软件由王杰开发。</p>
     </div>
   </section>
 
