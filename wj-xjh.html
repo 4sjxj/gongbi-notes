@@ -2831,8 +2831,7 @@ window.APP_CONFIG = {
     }
     const p = BG_PRESETS.filter((x) => x.id === id)[0] || BG_PRESETS[0];
     if (p.css) { el.style.background = p.css; return; }
-    const photo = window.BG_PHOTO || '';
-    el.style.background = photo ? 'url("' + photo + '") center 32% / cover no-repeat' : 'linear-gradient(150deg,#fdf2f4,#f6dde4)';
+    el.style.background = 'var(--bg-photo, linear-gradient(150deg,#fdf2f4,#f6dde4)) center 32% / cover no-repeat';
   }
 
   function partnerName() {
@@ -2894,8 +2893,8 @@ window.APP_CONFIG = {
       const thumb = document.createElement('span');
       thumb.className = 'bg-thumb';
       if (p.css) thumb.style.background = p.css;
-      else if (window.BG_PHOTO) {
-        thumb.style.background = 'url("' + window.BG_PHOTO + '") center / cover no-repeat';
+      else {
+        thumb.style.background = 'var(--bg-photo, linear-gradient(150deg,#fdf2f4,#f6dde4)) center / cover no-repeat';
       }
       const name = document.createElement('span');
       name.className = 'bg-name';
