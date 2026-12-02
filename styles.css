@@ -675,3 +675,80 @@ body { background: transparent; }
 
 .ai-providers { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .ai-providers .chip { flex: 1; min-width: 88px; }
+
+/* ---------- 首页玻璃卡片 ---------- */
+.home-hero {
+  position: relative;
+  margin: 0 -16px 14px;
+  padding: 14px 18px 18px;
+  height: 292px;
+  overflow: hidden;
+  border-radius: 0 0 26px 26px;
+}
+.hero-bg {
+  position: absolute; inset: 0;
+  background-size: cover; background-position: center 32%;
+  filter: blur(10px) saturate(.92) brightness(1.04);
+  transform: scale(1.06);
+}
+.hero-tint {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(255,250,249,.55) 0%, rgba(255,246,246,.62) 45%, rgba(253,243,244,.94) 100%);
+}
+.hero-top { position: relative; display: flex; align-items: center; justify-content: space-between; }
+.hero-logo { font-size: 15px; letter-spacing: .04em; color: #6d5a5f; font-weight: 600; }
+.hero-more {
+  border: 0; background: rgba(255,255,255,.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: #7a6569; width: 30px; height: 30px; border-radius: 999px; font-size: 15px; line-height: 1;
+}
+.hero-menu {
+  position: absolute; right: 16px; top: 46px; z-index: 5;
+  min-width: 144px; padding: 6px;
+  border-radius: 18px;
+  background: rgba(255,255,255,.62);
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255,255,255,.75);
+  box-shadow: 0 12px 30px rgba(150,110,120,.18);
+}
+.hero-menu-item {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; border: 0; background: transparent; text-align: left;
+  padding: 10px 10px; border-radius: 12px; color: #584a4e; font-size: 13.5px; font-family: inherit;
+}
+.hero-menu-item:active { background: rgba(255,255,255,.7); }
+.hm-dot { width: 6px; height: 6px; border-radius: 3px; background: #f2a3b3; flex: none; }
+
+.glass-card {
+  position: relative; display: block; width: 100%; text-align: left;
+  margin-top: 12px; padding: 14px 16px;
+  border-radius: 22px;
+  background: rgba(255,255,255,.48);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255,255,255,.7);
+  box-shadow: 0 10px 26px rgba(160,120,130,.14), inset 0 1px 0 rgba(255,255,255,.6);
+  font-family: inherit;
+  color: #4e4245;
+}
+.glass-label { display: block; font-size: 11.5px; letter-spacing: .08em; color: #8a767b; }
+.glass-num { display: flex; align-items: baseline; gap: 4px; margin-top: 2px; }
+.glass-num b { font-size: 30px; font-weight: 600; letter-spacing: .01em; color: #46393c; }
+.glass-num small { font-size: 12px; color: #8a767b; }
+.glass-sub { display: block; font-size: 11.5px; color: #93807f; margin-top: 1px; }
+.glass-mood { display: block; margin-top: 4px; font-size: 15px; color: #4e4245; }
+
+.bg-grid, .mood-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.bg-tile { border: 0; background: transparent; padding: 0; font-family: inherit; }
+.bg-thumb {
+  display: block; width: 100%; aspect-ratio: 3 / 4; border-radius: 14px;
+  background: #eee center / cover no-repeat;
+  border: 2px solid rgba(0,0,0,.04);
+}
+.bg-tile.on .bg-thumb { border-color: #ff8fa3; box-shadow: 0 0 0 3px rgba(255,143,163,.18); }
+.bg-name { display: block; margin-top: 6px; font-size: 11.5px; color: #7a6a6e; }
+.bg-thumb.album { display: flex; align-items: center; justify-content: center; font-size: 22px; color: #b09a9e; background: #fff; border-style: dashed; }
+.mood-grid { grid-template-columns: repeat(2, 1fr); }
+.mood-chip {
+  border: 1px solid rgba(0,0,0,.06); background: #fff; border-radius: 14px;
+  padding: 13px 10px; font-size: 14px; font-family: inherit; color: #5c4d51;
+}
+.mood-chip.on { background: linear-gradient(135deg,#ff5f8f,#ff8fa3); color: #fff; border-color: transparent; }

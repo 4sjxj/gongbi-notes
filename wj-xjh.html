@@ -683,6 +683,83 @@ body { background: transparent; }
 .ai-providers { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .ai-providers .chip { flex: 1; min-width: 88px; }
 
+/* ---------- 首页玻璃卡片 ---------- */
+.home-hero {
+  position: relative;
+  margin: 0 -16px 14px;
+  padding: 14px 18px 18px;
+  height: 292px;
+  overflow: hidden;
+  border-radius: 0 0 26px 26px;
+}
+.hero-bg {
+  position: absolute; inset: 0;
+  background-size: cover; background-position: center 32%;
+  filter: blur(10px) saturate(.92) brightness(1.04);
+  transform: scale(1.06);
+}
+.hero-tint {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(255,250,249,.55) 0%, rgba(255,246,246,.62) 45%, rgba(253,243,244,.94) 100%);
+}
+.hero-top { position: relative; display: flex; align-items: center; justify-content: space-between; }
+.hero-logo { font-size: 15px; letter-spacing: .04em; color: #6d5a5f; font-weight: 600; }
+.hero-more {
+  border: 0; background: rgba(255,255,255,.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: #7a6569; width: 30px; height: 30px; border-radius: 999px; font-size: 15px; line-height: 1;
+}
+.hero-menu {
+  position: absolute; right: 16px; top: 46px; z-index: 5;
+  min-width: 144px; padding: 6px;
+  border-radius: 18px;
+  background: rgba(255,255,255,.62);
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255,255,255,.75);
+  box-shadow: 0 12px 30px rgba(150,110,120,.18);
+}
+.hero-menu-item {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; border: 0; background: transparent; text-align: left;
+  padding: 10px 10px; border-radius: 12px; color: #584a4e; font-size: 13.5px; font-family: inherit;
+}
+.hero-menu-item:active { background: rgba(255,255,255,.7); }
+.hm-dot { width: 6px; height: 6px; border-radius: 3px; background: #f2a3b3; flex: none; }
+
+.glass-card {
+  position: relative; display: block; width: 100%; text-align: left;
+  margin-top: 12px; padding: 14px 16px;
+  border-radius: 22px;
+  background: rgba(255,255,255,.48);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255,255,255,.7);
+  box-shadow: 0 10px 26px rgba(160,120,130,.14), inset 0 1px 0 rgba(255,255,255,.6);
+  font-family: inherit;
+  color: #4e4245;
+}
+.glass-label { display: block; font-size: 11.5px; letter-spacing: .08em; color: #8a767b; }
+.glass-num { display: flex; align-items: baseline; gap: 4px; margin-top: 2px; }
+.glass-num b { font-size: 30px; font-weight: 600; letter-spacing: .01em; color: #46393c; }
+.glass-num small { font-size: 12px; color: #8a767b; }
+.glass-sub { display: block; font-size: 11.5px; color: #93807f; margin-top: 1px; }
+.glass-mood { display: block; margin-top: 4px; font-size: 15px; color: #4e4245; }
+
+.bg-grid, .mood-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.bg-tile { border: 0; background: transparent; padding: 0; font-family: inherit; }
+.bg-thumb {
+  display: block; width: 100%; aspect-ratio: 3 / 4; border-radius: 14px;
+  background: #eee center / cover no-repeat;
+  border: 2px solid rgba(0,0,0,.04);
+}
+.bg-tile.on .bg-thumb { border-color: #ff8fa3; box-shadow: 0 0 0 3px rgba(255,143,163,.18); }
+.bg-name { display: block; margin-top: 6px; font-size: 11.5px; color: #7a6a6e; }
+.bg-thumb.album { display: flex; align-items: center; justify-content: center; font-size: 22px; color: #b09a9e; background: #fff; border-style: dashed; }
+.mood-grid { grid-template-columns: repeat(2, 1fr); }
+.mood-chip {
+  border: 1px solid rgba(0,0,0,.06); background: #fff; border-radius: 14px;
+  padding: 13px 10px; font-size: 14px; font-family: inherit; color: #5c4d51;
+}
+.mood-chip.on { background: linear-gradient(135deg,#ff5f8f,#ff8fa3); color: #fff; border-color: transparent; }
+
 </style>
 </head>
 <body>
@@ -744,6 +821,29 @@ body { background: transparent; }
 
     <!-- 我的笔记 -->
     <section class="panel active" id="notes-panel">
+    <section class="home-hero" id="home-hero">
+      <div class="hero-bg" id="hero-bg"></div>
+      <div class="hero-tint"></div>
+      <div class="hero-top">
+        <span class="hero-logo">wj^xjh</span>
+        <button class="hero-more" id="home-more" aria-label="更多">···</button>
+      </div>
+      <div class="hero-menu" id="home-menu" hidden>
+        <button class="hero-menu-item" data-m="bg"><span class="hm-dot"></span>更换背景</button>
+        <button class="hero-menu-item" data-m="love"><span class="hm-dot"></span>纪念日设置</button>
+        <button class="hero-menu-item" data-m="notify"><span class="hm-dot"></span>通知设置</button>
+      </div>
+      <button class="glass-card love-glass" id="hero-love">
+        <span class="glass-label">在一起</span>
+        <span class="glass-num"><b id="hero-days">0</b><small>天</small></span>
+        <span class="glass-sub" id="hero-since"></span>
+      </button>
+      <button class="glass-card mood-glass" id="hero-mood">
+        <span class="glass-label" id="hero-mood-name">她的心情</span>
+        <span class="glass-mood" id="hero-mood-text">还没有记录</span>
+      </button>
+    </section>
+
       <div class="panel-head">
         <h2>我的笔记</h2>
         <button class="btn small" id="new-note">新建</button>
@@ -1002,6 +1102,33 @@ body { background: transparent; }
       </div>
 
       <div id="moments-grid" class="moments-grid"><p class="empty">还没有记录，点右上角「记一笔」。</p></div>
+    </div>
+  </section>
+
+  <!-- 更换背景 -->
+  <section id="bg-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="bg-close">返回</button>
+      <span class="sheet-title">更换背景</span>
+      <span style="width:40px"></span>
+    </div>
+    <div class="sheet-body">
+      <div class="bg-grid" id="bg-grid"></div>
+      <p class="footnote">选一张当首页底图。从相册选的图会上传到你的空间，只在这台手机上生效。</p>
+      <input id="bg-file" type="file" accept="image/*" hidden />
+    </div>
+  </section>
+
+  <!-- 心情 -->
+  <section id="mood-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="mood-close">返回</button>
+      <span class="sheet-title">现在的心情</span>
+      <span style="width:40px"></span>
+    </div>
+    <div class="sheet-body">
+      <div class="mood-grid" id="mood-grid"></div>
+      <p class="footnote">选一个，对方打开首页就能看到。</p>
     </div>
   </section>
 
@@ -1433,6 +1560,7 @@ window.APP_CONFIG = {
     switchTab('notes');
     askConsent();
     await Promise.all([loadNotes(), loadFriends()]);
+    loadHome();
     startPingWatch();
     startBackgroundPush();
     if (!pushAuthBound) {
@@ -2670,6 +2798,192 @@ window.APP_CONFIG = {
       setMsg('period-msg', friendlyError(err));
     } finally {
       $('period-save').disabled = false;
+    }
+  });
+
+  /* ---------------- 首页 · 玻璃卡片 / 换背景 / 心情 ---------------- */
+  const HOME_BG_KEY = 'wjxjh_home_bg';
+  const HOME_BG_URL = 'wjxjh_home_bg_url';
+  const MOOD_LOCAL = 'wjxjh_mood_local';
+  const MOOD_OPTIONS = ['开心', '甜甜的', '平静', '有点累', '想你', '难过'];
+  const BG_PRESETS = [
+    { id: 'photo', label: '我们的合影', css: '' },
+    { id: 'cream', label: '奶油', css: 'linear-gradient(150deg,#fdf6ee,#f6e5da 55%,#eed6cc)' },
+    { id: 'rose', label: '雾粉', css: 'linear-gradient(150deg,#fdf1f4,#f8dfe6 55%,#eed2dc)' },
+    { id: 'sage', label: '薄雾', css: 'linear-gradient(150deg,#f4f8f5,#e5efe8 55%,#d6e6dd)' }
+  ];
+  let moodSelf = null;
+  let moodPartner = null;
+
+  function homeBgId() {
+    try { return localStorage.getItem(HOME_BG_KEY) || 'photo'; } catch (e) { return 'photo'; }
+  }
+
+  function paintHeroBg() {
+    const el = $('hero-bg');
+    if (!el) return;
+    const id = homeBgId();
+    if (id === 'album') {
+      let url = '';
+      try { url = localStorage.getItem(HOME_BG_URL) || ''; } catch (e) {}
+      el.style.background = url ? 'url("' + url + '") center 32% / cover no-repeat' : 'var(--bg-photo) center 32% / cover no-repeat';
+      return;
+    }
+    const p = BG_PRESETS.filter((x) => x.id === id)[0] || BG_PRESETS[0];
+    if (p.css) { el.style.background = p.css; return; }
+    const photo = window.BG_PHOTO || '';
+    el.style.background = photo ? 'url("' + photo + '") center 32% / cover no-repeat' : 'linear-gradient(150deg,#fdf2f4,#f6dde4)';
+  }
+
+  function partnerName() {
+    const p = state.friends && state.friends[0];
+    return p ? p.username : '她';
+  }
+
+  function renderHome() {
+    paintHeroBg();
+    try {
+      const st = loveStartDate();
+      const days = Math.max(0, Math.floor((Date.now() - st.getTime()) / 86400000));
+      $('hero-days').textContent = days;
+      $('hero-since').textContent = '从 ' + fmtLove(st) + ' 开始';
+    } catch (e) {}
+    $('hero-mood-name').textContent = partnerName() + ' 的心情';
+    const m = moodPartner || moodSelf;
+    $('hero-mood-text').textContent = m ? m.mood : '还没有记录';
+  }
+
+  async function loadHome() {
+    renderHome();
+    try {
+      const ids = [me.id].concat((state.friends || []).map((f) => f.id)).slice(0, 3);
+      const { data, error } = await client.from('moods').select('user_id,mood,updated_at').in('user_id', ids);
+      if (error) throw error;
+      (data || []).forEach((r) => {
+        if (r.user_id === me.id) moodSelf = r; else moodPartner = r;
+      });
+    } catch (e) {
+      try {
+        const local = localStorage.getItem(MOOD_LOCAL);
+        if (local && !moodSelf) moodSelf = { user_id: me.id, mood: local };
+      } catch (e2) {}
+    }
+    renderHome();
+  }
+
+  async function saveMood(mood) {
+    moodSelf = { user_id: me.id, mood: mood };
+    try { localStorage.setItem(MOOD_LOCAL, mood); } catch (e) {}
+    renderHome();
+    try {
+      const { error } = await client.from('moods').upsert({ user_id: me.id, mood: mood, updated_at: new Date().toISOString() });
+      if (error) throw error;
+    } catch (e) {
+      toast('心情先存在本机，数据库还没建 mood 表');
+    }
+  }
+
+  function renderBgGrid() {
+    const grid = $('bg-grid');
+    grid.innerHTML = '';
+    const cur = homeBgId();
+    BG_PRESETS.forEach((p) => {
+      const tile = document.createElement('button');
+      tile.className = 'bg-tile' + (cur === p.id ? ' on' : '');
+      tile.setAttribute('data-bg', p.id);
+      const thumb = document.createElement('span');
+      thumb.className = 'bg-thumb';
+      if (p.css) thumb.style.background = p.css;
+      else if (window.BG_PHOTO) {
+        thumb.style.background = 'url("' + window.BG_PHOTO + '") center / cover no-repeat';
+      }
+      const name = document.createElement('span');
+      name.className = 'bg-name';
+      name.textContent = p.label;
+      tile.appendChild(thumb); tile.appendChild(name);
+      tile.addEventListener('click', () => {
+        try { localStorage.setItem(HOME_BG_KEY, p.id); } catch (e) {}
+        paintHeroBg();
+        renderBgGrid();
+        setTimeout(() => { $('bg-sheet').hidden = true; }, 220);
+      });
+      grid.appendChild(tile);
+    });
+
+    const album = document.createElement('button');
+    album.className = 'bg-tile' + (cur === 'album' ? ' on' : '');
+    const athumb = document.createElement('span');
+    athumb.className = 'bg-thumb album';
+    athumb.textContent = '＋';
+    const aname = document.createElement('span');
+    aname.className = 'bg-name';
+    aname.textContent = '从相册';
+    album.appendChild(athumb); album.appendChild(aname);
+    album.addEventListener('click', () => $('bg-file').click());
+    grid.appendChild(album);
+  }
+
+  function renderMoodGrid() {
+    const grid = $('mood-grid');
+    grid.innerHTML = '';
+    const cur = moodSelf ? moodSelf.mood : '';
+    MOOD_OPTIONS.forEach((m) => {
+      const b = document.createElement('button');
+      b.className = 'mood-chip' + (cur === m ? ' on' : '');
+      b.textContent = m;
+      b.addEventListener('click', async () => {
+        $('mood-sheet').hidden = true;
+        await saveMood(m);
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  $('home-more').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('home-menu').hidden = !$('home-menu').hidden;
+  });
+  document.addEventListener('click', (e) => {
+    const menu = $('home-menu');
+    const more = $('home-more');
+    if (!menu || menu.hidden) return;
+    if (e.target === more || (more && more.contains(e.target))) return;
+    if (menu.contains(e.target)) return;
+    menu.hidden = true;
+  });
+
+  $('home-menu').addEventListener('click', (e) => {
+    const item = e.target.closest ? e.target.closest('.hero-menu-item') : null;
+    if (!item) return;
+    const m = item.getAttribute('data-m');
+    $('home-menu').hidden = true;
+    if (m === 'bg') { renderBgGrid(); $('bg-sheet').hidden = false; }
+    else if (m === 'love') { $('loveclock-sheet').hidden = false; }
+    else if (m === 'notify') { switchTab('ping'); }
+  });
+
+  $('hero-love').addEventListener('click', () => { $('loveclock-sheet').hidden = false; });
+  $('hero-mood').addEventListener('click', () => { renderMoodGrid(); $('mood-sheet').hidden = false; });
+  $('bg-close').addEventListener('click', () => { $('bg-sheet').hidden = true; });
+  $('mood-close').addEventListener('click', () => { $('mood-sheet').hidden = true; });
+
+  $('bg-file').addEventListener('change', async (e) => {
+    const f = (e.target.files || [])[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) { toast('图片建议小于 10MB'); return; }
+    try {
+      toast('正在上传…');
+      const url = await uploadImage(f);
+      try {
+        localStorage.setItem(HOME_BG_URL, url);
+        localStorage.setItem(HOME_BG_KEY, 'album');
+      } catch (e2) {}
+      paintHeroBg();
+      renderBgGrid();
+      $('bg-sheet').hidden = true;
+    } catch (err) {
+      toast('上传失败：' + friendlyError(err));
     }
   });
 

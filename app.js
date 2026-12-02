@@ -165,6 +165,7 @@
     switchTab('notes');
     askConsent();
     await Promise.all([loadNotes(), loadFriends()]);
+    loadHome();
     startPingWatch();
     startBackgroundPush();
     if (!pushAuthBound) {
@@ -1402,6 +1403,192 @@
       setMsg('period-msg', friendlyError(err));
     } finally {
       $('period-save').disabled = false;
+    }
+  });
+
+  /* ---------------- 首页 · 玻璃卡片 / 换背景 / 心情 ---------------- */
+  const HOME_BG_KEY = 'wjxjh_home_bg';
+  const HOME_BG_URL = 'wjxjh_home_bg_url';
+  const MOOD_LOCAL = 'wjxjh_mood_local';
+  const MOOD_OPTIONS = ['开心', '甜甜的', '平静', '有点累', '想你', '难过'];
+  const BG_PRESETS = [
+    { id: 'photo', label: '我们的合影', css: '' },
+    { id: 'cream', label: '奶油', css: 'linear-gradient(150deg,#fdf6ee,#f6e5da 55%,#eed6cc)' },
+    { id: 'rose', label: '雾粉', css: 'linear-gradient(150deg,#fdf1f4,#f8dfe6 55%,#eed2dc)' },
+    { id: 'sage', label: '薄雾', css: 'linear-gradient(150deg,#f4f8f5,#e5efe8 55%,#d6e6dd)' }
+  ];
+  let moodSelf = null;
+  let moodPartner = null;
+
+  function homeBgId() {
+    try { return localStorage.getItem(HOME_BG_KEY) || 'photo'; } catch (e) { return 'photo'; }
+  }
+
+  function paintHeroBg() {
+    const el = $('hero-bg');
+    if (!el) return;
+    const id = homeBgId();
+    if (id === 'album') {
+      let url = '';
+      try { url = localStorage.getItem(HOME_BG_URL) || ''; } catch (e) {}
+      el.style.background = url ? 'url("' + url + '") center 32% / cover no-repeat' : 'var(--bg-photo) center 32% / cover no-repeat';
+      return;
+    }
+    const p = BG_PRESETS.filter((x) => x.id === id)[0] || BG_PRESETS[0];
+    if (p.css) { el.style.background = p.css; return; }
+    const photo = window.BG_PHOTO || '';
+    el.style.background = photo ? 'url("' + photo + '") center 32% / cover no-repeat' : 'linear-gradient(150deg,#fdf2f4,#f6dde4)';
+  }
+
+  function partnerName() {
+    const p = state.friends && state.friends[0];
+    return p ? p.username : '她';
+  }
+
+  function renderHome() {
+    paintHeroBg();
+    try {
+      const st = loveStartDate();
+      const days = Math.max(0, Math.floor((Date.now() - st.getTime()) / 86400000));
+      $('hero-days').textContent = days;
+      $('hero-since').textContent = '从 ' + fmtLove(st) + ' 开始';
+    } catch (e) {}
+    $('hero-mood-name').textContent = partnerName() + ' 的心情';
+    const m = moodPartner || moodSelf;
+    $('hero-mood-text').textContent = m ? m.mood : '还没有记录';
+  }
+
+  async function loadHome() {
+    renderHome();
+    try {
+      const ids = [me.id].concat((state.friends || []).map((f) => f.id)).slice(0, 3);
+      const { data, error } = await client.from('moods').select('user_id,mood,updated_at').in('user_id', ids);
+      if (error) throw error;
+      (data || []).forEach((r) => {
+        if (r.user_id === me.id) moodSelf = r; else moodPartner = r;
+      });
+    } catch (e) {
+      try {
+        const local = localStorage.getItem(MOOD_LOCAL);
+        if (local && !moodSelf) moodSelf = { user_id: me.id, mood: local };
+      } catch (e2) {}
+    }
+    renderHome();
+  }
+
+  async function saveMood(mood) {
+    moodSelf = { user_id: me.id, mood: mood };
+    try { localStorage.setItem(MOOD_LOCAL, mood); } catch (e) {}
+    renderHome();
+    try {
+      const { error } = await client.from('moods').upsert({ user_id: me.id, mood: mood, updated_at: new Date().toISOString() });
+      if (error) throw error;
+    } catch (e) {
+      toast('心情先存在本机，数据库还没建 mood 表');
+    }
+  }
+
+  function renderBgGrid() {
+    const grid = $('bg-grid');
+    grid.innerHTML = '';
+    const cur = homeBgId();
+    BG_PRESETS.forEach((p) => {
+      const tile = document.createElement('button');
+      tile.className = 'bg-tile' + (cur === p.id ? ' on' : '');
+      tile.setAttribute('data-bg', p.id);
+      const thumb = document.createElement('span');
+      thumb.className = 'bg-thumb';
+      if (p.css) thumb.style.background = p.css;
+      else if (window.BG_PHOTO) {
+        thumb.style.background = 'url("' + window.BG_PHOTO + '") center / cover no-repeat';
+      }
+      const name = document.createElement('span');
+      name.className = 'bg-name';
+      name.textContent = p.label;
+      tile.appendChild(thumb); tile.appendChild(name);
+      tile.addEventListener('click', () => {
+        try { localStorage.setItem(HOME_BG_KEY, p.id); } catch (e) {}
+        paintHeroBg();
+        renderBgGrid();
+        setTimeout(() => { $('bg-sheet').hidden = true; }, 220);
+      });
+      grid.appendChild(tile);
+    });
+
+    const album = document.createElement('button');
+    album.className = 'bg-tile' + (cur === 'album' ? ' on' : '');
+    const athumb = document.createElement('span');
+    athumb.className = 'bg-thumb album';
+    athumb.textContent = '＋';
+    const aname = document.createElement('span');
+    aname.className = 'bg-name';
+    aname.textContent = '从相册';
+    album.appendChild(athumb); album.appendChild(aname);
+    album.addEventListener('click', () => $('bg-file').click());
+    grid.appendChild(album);
+  }
+
+  function renderMoodGrid() {
+    const grid = $('mood-grid');
+    grid.innerHTML = '';
+    const cur = moodSelf ? moodSelf.mood : '';
+    MOOD_OPTIONS.forEach((m) => {
+      const b = document.createElement('button');
+      b.className = 'mood-chip' + (cur === m ? ' on' : '');
+      b.textContent = m;
+      b.addEventListener('click', async () => {
+        $('mood-sheet').hidden = true;
+        await saveMood(m);
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  $('home-more').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('home-menu').hidden = !$('home-menu').hidden;
+  });
+  document.addEventListener('click', (e) => {
+    const menu = $('home-menu');
+    const more = $('home-more');
+    if (!menu || menu.hidden) return;
+    if (e.target === more || (more && more.contains(e.target))) return;
+    if (menu.contains(e.target)) return;
+    menu.hidden = true;
+  });
+
+  $('home-menu').addEventListener('click', (e) => {
+    const item = e.target.closest ? e.target.closest('.hero-menu-item') : null;
+    if (!item) return;
+    const m = item.getAttribute('data-m');
+    $('home-menu').hidden = true;
+    if (m === 'bg') { renderBgGrid(); $('bg-sheet').hidden = false; }
+    else if (m === 'love') { $('loveclock-sheet').hidden = false; }
+    else if (m === 'notify') { switchTab('ping'); }
+  });
+
+  $('hero-love').addEventListener('click', () => { $('loveclock-sheet').hidden = false; });
+  $('hero-mood').addEventListener('click', () => { renderMoodGrid(); $('mood-sheet').hidden = false; });
+  $('bg-close').addEventListener('click', () => { $('bg-sheet').hidden = true; });
+  $('mood-close').addEventListener('click', () => { $('mood-sheet').hidden = true; });
+
+  $('bg-file').addEventListener('change', async (e) => {
+    const f = (e.target.files || [])[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) { toast('图片建议小于 10MB'); return; }
+    try {
+      toast('正在上传…');
+      const url = await uploadImage(f);
+      try {
+        localStorage.setItem(HOME_BG_URL, url);
+        localStorage.setItem(HOME_BG_KEY, 'album');
+      } catch (e2) {}
+      paintHeroBg();
+      renderBgGrid();
+      $('bg-sheet').hidden = true;
+    } catch (err) {
+      toast('上传失败：' + friendlyError(err));
     }
   });
 
