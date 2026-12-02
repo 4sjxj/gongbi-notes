@@ -672,3 +672,6 @@ body { background: transparent; }
 .ai-input input:focus { border-color: #ff8fa3; }
 .ai-input .btn { border-radius: 999px; padding: 12px 18px; }
 .ai-chat .empty-hint { color: var(--muted); font-size: 13px; line-height: 1.7; margin: 8px 2px; }
+
+.ai-providers { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.ai-providers .chip { flex: 1; min-width: 88px; }

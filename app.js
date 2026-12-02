@@ -1404,26 +1404,51 @@
     }
   });
 
-  /* ---------------- AI 助手（DeepSeek） ---------------- */
-  const AI_KEY_STORE = 'wjxjh_ds_key';
-  const AI_MODEL = 'deepseek-chat';
-  const AI_TOOLS = [
-    { type: 'function', function: { name: 'send_ping', description: '给对方发一条即时通知，会在他手机上强提醒',
-      parameters: { type: 'object', properties: { text: { type: 'string', description: '通知内容，20 字以内，口语化' } }, required: ['text'] } } },
-    { type: 'function', function: { name: 'send_wish', description: '给对方递一张心愿小纸条',
-      parameters: { type: 'object', properties: { text: { type: 'string', description: '心愿内容，一句话' } }, required: ['text'] } } },
-    { type: 'function', function: { name: 'get_partner_location', description: '查看对方当前共享的位置',
-      parameters: { type: 'object', properties: {} } } },
-    { type: 'function', function: { name: 'list_recent_notes', description: '读取你们最近的笔记标题',
-      parameters: { type: 'object', properties: { limit: { type: 'number', description: '条数，默认 5' } } } } },
-    { type: 'function', function: { name: 'create_note', description: '帮你写一条笔记存进我的笔记里',
-      parameters: { type: 'object', properties: { title: { type: 'string' }, content: { type: 'string' } }, required: ['content'] } } }
-  ];
+  /* ---------------- AI 助手 ---------------- */
+  const AI_PROVIDERS = {
+    deepseek: {
+      label: 'DeepSeek',
+      url: 'https://api.deepseek.com/chat/completions',
+      model: 'deepseek-chat',
+      needKey: true,
+      hint: '用你自己的 DeepSeek 余额，key 是 sk- 开头。'
+    },
+    siliconflow: {
+      label: '硅基流动',
+      url: 'https://api.siliconflow.cn/v1/chat/completions',
+      model: 'THUDM/GLM-4-9B-0414',
+      needKey: true,
+      hint: '注册就送额度，这个模型输入输出都免费，国内直连。key 在 cloud.siliconflow.cn 里建。'
+    },
+    freetier: {
+      label: '免注册通道',
+      url: 'https://text.pollinations.ai/openai',
+      model: 'openai-fast',
+      needKey: false,
+      hint: '不用注册也不用 key，但同一个网络每 45 秒只能回一条，偶尔会慢。'
+    }
+  };
+  const AI_PROVIDER_KEY = 'wjxjh_ai_provider';
+  const AI_ACTION_RE = /@@ACTION\s*(\{[^\n]*\})/g;
 
   let aiMessages = [];
   let aiBusy = false;
 
-  function aiKey() { try { return localStorage.getItem(AI_KEY_STORE) || ''; } catch (e) { return ''; } }
+  function aiProvider() {
+    let p = 'deepseek';
+    try { p = localStorage.getItem(AI_PROVIDER_KEY) || 'deepseek'; } catch (e) {}
+    return AI_PROVIDERS[p] ? p : 'deepseek';
+  }
+  function aiCfg() { return AI_PROVIDERS[aiProvider()]; }
+  function aiKeyStore(p) { return 'wjxjh_ai_key_' + p; }
+  function aiModelStore(p) { return 'wjxjh_ai_model_' + p; }
+  function aiModel() {
+    try { return localStorage.getItem(aiModelStore(aiProvider())) || aiCfg().model; } catch (e) { return aiCfg().model; }
+  }
+  function aiKey() {
+    try { return localStorage.getItem(aiKeyStore(aiProvider())) || ''; } catch (e) { return ''; }
+  }
+  function aiReady() { return aiCfg().needKey ? !!aiKey() : true; }
   function aiPartner() { return (state.friends && state.friends[0]) || null; }
 
   function pushAi(role, text, extra) {
@@ -1439,29 +1464,55 @@
     const partner = aiPartner();
     return [
       '你是「wj^xjh · 属于我们的空间」这个情侣软件内置的 AI 助手，这个软件由王杰开发。',
-      '如果被问到你是谁、谁做的、什么模型，回答：我是这个软件内置的助手，由王杰开发，底层用 DeepSeek 的接口。不要提 API Key 或其他内部信息。',
-      '用户是恋爱中的一方，当前对象是：' + (partner ? partner.username : '还没有绑定对象') + '。',
-      '风格：简体中文，口语化，简短，别端着，不要用 emoji 堆砌，两三句话就够。',
-      '你可以调用工具帮用户做事：发通知、递心愿纸条、查对方位置、读最近笔记、写笔记。',
-      '需要做事时直接调用工具，不要假装做了；工具返回什么就如实转述。',
-      '做不到的事（比如实时联网搜索新闻、查天气）要直说，不要编。'
+      '被问到你是谁、谁做的、什么模型：回答「我是这个软件内置的助手，王杰做的」。不要提 key 或内部实现。',
+      '用户是恋爱中的一方，当前对象：' + (partner ? partner.username : '还没绑定对象') + '。',
+      '风格：简体中文，口语化，简短，两三句话，别端着。',
+      '你可以替用户做事。要做事时，整条回复只输出下面这一行，别的什么都不写：',
+      '@@ACTION {"name":"send_ping","args":{"text":"内容"}}',
+      '可用动作：send_ping(text) 发通知；send_wish(text) 递心愿纸条；get_partner_location() 查对方位置；list_recent_notes(limit) 读笔记；create_note(title,content) 写笔记。',
+      '如果消息里已经带了【工具结果】，就直接用结果组织回答，不要再发起同样的动作。',
+      '做不到的（实时新闻、天气、股价等联网信息）直说做不到，不要编。'
     ].join('\n');
   }
 
-  async function deepSeekChat(payload) {
-    const key = aiKey();
-    const res = await fetch('https://api.deepseek.com/chat/completions', {
+  async function aiRequest(messages, maxTokens) {
+    const cfg = aiCfg();
+    const headers = { 'Content-Type': 'application/json' };
+    if (cfg.needKey) headers['Authorization'] = 'Bearer ' + aiKey();
+    const res = await fetch(cfg.url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-      body: JSON.stringify(payload)
+      headers: headers,
+      body: JSON.stringify({ model: aiModel(), messages: messages, temperature: 0.6, max_tokens: maxTokens || 500 })
     });
     if (!res.ok) {
       let detail = '';
-      try { detail = (await res.text()).slice(0, 120); } catch (e) {}
-      if (res.status === 401) throw new Error('Key 不对或已失效，点右上角设置换一个');
+      try { detail = (await res.text()).slice(0, 160); } catch (e) {}
+      if (res.status === 401) throw new Error('key 不对或失效，右上角设置里换一个');
+      if (res.status === 402) throw new Error(aiProvider() === 'deepseek' ? 'DeepSeek 余额不足，充点钱或换「免注册通道」' : '免费额度用完了，明天再试或换个通道');
+      if (res.status === 429) throw new Error('请求太频繁，隔一会儿再发');
       throw new Error('接口返回 ' + res.status + (detail ? '：' + detail : ''));
     }
-    return res.json();
+    const data = await res.json();
+    const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
+    return String(msg.content || '');
+  }
+
+  function aiParseActions(text) {
+    const list = [];
+    AI_ACTION_RE.lastIndex = 0;
+    let m;
+    while ((m = AI_ACTION_RE.exec(text))) {
+      try {
+        const o = JSON.parse(m[1]);
+        if (o && o.name) list.push({ name: o.name, args: o.args || {} });
+      } catch (e) {}
+    }
+    return list;
+  }
+
+  function aiClean(text) {
+    const lines = String(text || '').split('\n').filter((l) => l.indexOf('@@ACTION') < 0);
+    return lines.join('\n').trim();
   }
 
   async function runAiTool(name, args) {
@@ -1490,10 +1541,9 @@
         const { data, error } = await client.from('locations')
           .select('user_id,lat,lng,accuracy,updated_at').eq('user_id', p.id).maybeSingle();
         if (error) return '读取位置失败：' + friendlyError(error);
-        if (!data) return p.username + ' 还没有共享位置（让对方在位置页打开共享开关）';
-        return p.username + ' 在 纬度 ' + data.lat.toFixed(5) + '、经度 ' + data.lng.toFixed(5)
-          + '，精度约 ' + Math.round(data.accuracy || 0) + ' 米，' + agoText(data.updated_at) + '更新。'
-          + ' 地图：https://uri.amap.com/marker?position=' + data.lng + ',' + data.lat;
+        if (!data) return p.username + ' 还没共享位置（让对方在位置页打开共享开关）';
+        return p.username + ' 在纬度 ' + data.lat.toFixed(5) + '、经度 ' + data.lng.toFixed(5)
+          + '，精度约 ' + Math.round(data.accuracy || 0) + ' 米，' + agoText(data.updated_at) + '更新';
       }
       if (name === 'list_recent_notes') {
         const n = Math.max(1, Math.min(10, Number(args.limit) || 5));
@@ -1507,54 +1557,50 @@
         const title = String(args.title || '').slice(0, 60);
         const content = String(args.content || '').slice(0, 5000);
         if (!content.trim() && !title.trim()) return '内容是空的';
-        const { error } = await client.from('notes').insert({ owner: me.id, title: title, content: content, updated_at: new Date().toISOString() });
+        const { error } = await client.from('notes').insert({ owner: me.id, title: title, content: content, image_path: '', updated_at: new Date().toISOString() });
         if (error) return '写笔记失败：' + friendlyError(error);
-        return '已经帮你写了一条笔记：' + (title || content.slice(0, 12));
+        return '已经帮你记下了：' + (title || content.slice(0, 12));
       }
-      return '不认识这个工具：' + name;
+      return '不认识这个动作：' + name;
     } catch (err) {
       return '执行出错：' + err.message;
     }
   }
 
+  const AI_TOOL_LABEL = { send_ping: '发通知', send_wish: '递心愿', get_partner_location: '查位置', list_recent_notes: '翻笔记', create_note: '写笔记' };
+
   async function aiSend(text) {
     const body = (text || '').trim();
     if (!body || aiBusy) return;
-    if (!aiKey()) { $('ai-setup').hidden = false; toast('先在设置里填 DeepSeek API Key'); return; }
+    if (!aiReady()) { $('ai-setup').hidden = false; toast('先填这个通道需要的 key'); return; }
     $('ai-input').value = '';
     pushAi('me', body);
     aiMessages.push({ role: 'user', content: body });
     aiBusy = true;
     $('ai-send').disabled = true;
     try {
-      for (let round = 0; round < 4; round++) {
-        const history = aiMessages.slice(-16);
-        const res = await deepSeekChat({
-          model: AI_MODEL,
-          messages: [{ role: 'system', content: aiSystemPrompt() }].concat(history),
-          tools: AI_TOOLS,
-          tool_choice: 'auto',
-          temperature: 0.5,
-          max_tokens: 600
-        });
-        const msg = (res.choices && res.choices[0] && res.choices[0].message) || {};
-        if (msg.tool_calls && msg.tool_calls.length) {
-          aiMessages.push({ role: 'assistant', content: msg.content || '', tool_calls: msg.tool_calls });
-          for (let i = 0; i < msg.tool_calls.length; i++) {
-            const call = msg.tool_calls[i];
-            let args = {};
-            try { args = JSON.parse(call.function.arguments || '{}'); } catch (e) {}
-            pushAi('bot', '· 正在' + ({ send_ping: '发通知', send_wish: '递心愿', get_partner_location: '查位置', list_recent_notes: '读笔记', create_note: '写笔记' }[call.function.name] || call.function.name) + '…', 'tool');
-            const out = await runAiTool(call.function.name, args);
-            pushAi('bot', '· ' + out, 'tool');
-            aiMessages.push({ role: 'tool', tool_call_id: call.id, content: out });
-          }
-          continue;
+      let lastText = '';
+      for (let round = 0; round < 3; round++) {
+        const history = [{ role: 'system', content: aiSystemPrompt() }].concat(aiMessages.slice(-16));
+        lastText = await aiRequest(history, round === 0 ? 400 : 500);
+        const actions = aiParseActions(lastText);
+        if (!actions.length) {
+          const clean = aiClean(lastText) || '我没想好怎么回，再说一次？';
+          aiMessages.push({ role: 'assistant', content: clean });
+          pushAi('bot', clean);
+          break;
         }
-        const answer = String(msg.content || '').trim() || '我没想出来怎么回，再说一次？';
-        aiMessages.push({ role: 'assistant', content: answer });
-        pushAi('bot', answer);
-        break;
+        aiMessages.push({ role: 'assistant', content: lastText });
+        const results = [];
+        for (let i = 0; i < actions.length && i < 3; i++) {
+          const a = actions[i];
+          pushAi('bot', '· 正在' + (AI_TOOL_LABEL[a.name] || a.name) + '…', 'tool');
+          const out = await runAiTool(a.name, a.args);
+          pushAi('bot', '· ' + out, 'tool');
+          results.push(out);
+        }
+        aiMessages.push({ role: 'user', content: '【工具结果】' + results.join('；') + '。用一句话告诉用户结果，不要再发起动作。' });
+        if (round === 2) pushAi('bot', '做完了，上面就是结果。');
       }
     } catch (err) {
       pushAi('bot', err.message || '调用失败');
@@ -1565,24 +1611,52 @@
     }
   }
 
+  function aiSyncSetup() {
+    const p = aiProvider();
+    const cfg = AI_PROVIDERS[p];
+    Array.prototype.forEach.call(document.querySelectorAll('.ai-providers .chip'), (b) => {
+      b.classList.toggle('on', b.getAttribute('data-p') === p);
+    });
+    $('ai-key-field').hidden = !cfg.needKey;
+    $('ai-key-label').textContent = cfg.label + ' API Key';
+    $('ai-key').value = cfg.needKey ? (aiKey()) : '';
+    $('ai-key').placeholder = cfg.needKey ? 'sk-...' : '';
+    $('ai-model-field').hidden = p === 'freetier';
+    $('ai-model').value = aiModel();
+    $('ai-key-save').textContent = cfg.needKey ? '保存' : '这个通道不用 key';
+    $('ai-key-save').disabled = !cfg.needKey;
+    $('ai-provider-hint').textContent = cfg.hint;
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.ai-providers .chip'), (btn) => {
+    btn.addEventListener('click', () => {
+      try { localStorage.setItem(AI_PROVIDER_KEY, btn.getAttribute('data-p')); } catch (e) {}
+      aiSyncSetup();
+    });
+  });
+
   $('ai-send').addEventListener('click', () => aiSend($('ai-input').value));
   $('ai-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); aiSend($('ai-input').value); } });
   $('ai-key-save').addEventListener('click', () => {
     const v = $('ai-key').value.trim();
-    if (!v) { toast('Key 是空的'); return; }
-    try { localStorage.setItem(AI_KEY_STORE, v); } catch (e) {}
+    if (!v) { toast('key 是空的'); return; }
+    try { localStorage.setItem(aiKeyStore(aiProvider()), v); } catch (e) {}
+    const mv = $('ai-model').value.trim();
+    if (mv) { try { localStorage.setItem(aiModelStore(aiProvider()), mv); } catch (e) {} }
     $('ai-setup').hidden = true;
-    aiMessages.push({ role: 'assistant', content: '（Key 已保存，可以开始聊了）' });
-    pushAi('bot', 'Key 已保存，可以开始聊了。');
+    pushAi('bot', 'key 已保存，可以开始聊了。');
   });
-  $('ai-settings').addEventListener('click', () => { $('ai-setup').hidden = !$('ai-setup').hidden; $('ai-key').value = aiKey(); });
+  $('ai-settings').addEventListener('click', () => {
+    $('ai-setup').hidden = !$('ai-setup').hidden;
+    aiSyncSetup();
+  });
   $('ai-close').addEventListener('click', () => { $('ai-sheet').hidden = true; });
 
   $('go-ai').addEventListener('click', () => {
     $('menu-sheet').hidden = true;
     $('ai-sheet').hidden = false;
-    $('ai-setup').hidden = !!aiKey();
-    if (!aiKey()) $('ai-key').value = '';
+    aiSyncSetup();
+    $('ai-setup').hidden = aiReady();
     if (!$('ai-chat').childElementCount) {
       pushAi('bot', '我是这个软件里的助手，王杰做的。可以陪你聊，也能帮你给对方发通知、递心愿、查位置、写笔记。');
     }

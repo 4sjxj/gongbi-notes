@@ -335,12 +335,21 @@
     </div>
     <div class="sheet-body ai-body">
       <div id="ai-setup" class="card form compact" hidden>
-        <label class="field">
-          <span>DeepSeek API Key（只存在这台设备）</span>
+        <div class="ai-providers">
+          <button class="chip" data-p="deepseek">DeepSeek</button>
+          <button class="chip" data-p="siliconflow">硅基流动·免费</button>
+          <button class="chip" data-p="freetier">免注册通道</button>
+        </div>
+        <label class="field" id="ai-key-field">
+          <span id="ai-key-label">API Key</span>
           <input id="ai-key" type="password" autocomplete="off" placeholder="sk-..." />
         </label>
+        <label class="field" id="ai-model-field">
+          <span>模型名</span>
+          <input id="ai-model" type="text" autocomplete="off" placeholder="模型 ID" />
+        </label>
         <button class="btn primary block" id="ai-key-save">保存</button>
-        <p class="row-sub">在 platform.deepseek.com → API keys 创建。Key 只保存在本机，直接连 DeepSeek 官方接口，不经过别的服务器。</p>
+        <p class="row-sub" id="ai-provider-hint"></p>
       </div>
 
       <div id="ai-chat" class="ai-chat"></div>
@@ -349,7 +358,7 @@
         <input id="ai-input" type="text" placeholder="说点什么，或让它帮你做事…" />
         <button class="btn primary" id="ai-send">发送</button>
       </div>
-      <p class="footnote">它可以：给对象发通知、发心愿纸条、查对象位置、读最近笔记、写一条笔记。回答由 DeepSeek 生成；本软件由王杰开发。</p>
+      <p class="footnote">它可以：给对象发通知、发心愿纸条、查对象位置、读最近笔记、写一条笔记。回答由你选的通道生成；本软件由王杰开发。</p>
     </div>
   </section>
 
