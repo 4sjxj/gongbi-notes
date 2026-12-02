@@ -56,6 +56,7 @@
         <button class="tab" data-tab="feed">好友动态</button>
         <button class="tab" data-tab="friends">好友</button>
         <button class="tab" data-tab="where">位置</button>
+        <button class="tab" data-tab="ping">通知</button>
       </nav>
     </header>
 
@@ -119,6 +120,34 @@
         <p class="empty">还在等对方共享位置…</p>
       </div>
       <p class="footnote">位置只保存在你们两个人的数据库里，只有彼此的账号能看到，随时可以在上面关掉共享。</p>
+    </section>
+
+    <!-- 通知 -->
+    <section class="panel" id="ping-panel" hidden>
+      <div class="panel-head">
+        <h2>通知 TA</h2>
+        <button class="btn small ghost" id="ping-refresh">刷新</button>
+      </div>
+
+      <div class="card form compact">
+        <div class="row-title">发给谁</div>
+        <div id="ping-targets" class="chips"></div>
+        <p class="row-sub" id="ping-target-hint">先加一个好友，就能给对方发通知。</p>
+      </div>
+
+      <div class="chips ping-presets" id="ping-presets"></div>
+
+      <div class="card form compact">
+        <label class="field">
+          <span>想说的话</span>
+          <input id="ping-text" type="text" maxlength="40" placeholder="比如：下楼拿快递～" />
+        </label>
+        <button class="btn primary block" id="ping-send">发通知</button>
+        <p class="msg" id="ping-msg"></p>
+      </div>
+
+      <h3 class="sub">我收到的通知</h3>
+      <div id="ping-list" class="list"><p class="empty">还没有通知。</p></div>
     </section>
   </section>
 
@@ -253,6 +282,17 @@
       <p class="row-sub">不同意也可以正常写笔记、看笔记，只是不能用位置共享。</p>
       <button class="btn primary block" id="consent-ok">同意并开启</button>
       <button class="link" id="consent-no">暂不同意</button>
+    </div>
+  </div>
+
+  <!-- 收到通知：全屏强提醒 -->
+  <div id="ping-alert" class="ping-alert" hidden>
+    <div class="ping-ring"></div>
+    <div class="ping-inner">
+      <div class="ping-from" id="ping-from">wj 找你</div>
+      <div class="ping-text" id="ping-text-big">想你了</div>
+      <div class="ping-time" id="ping-time">刚刚</div>
+      <button class="ping-ok" id="ping-ok">知道啦</button>
     </div>
   </div>
 

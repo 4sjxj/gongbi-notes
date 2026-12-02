@@ -164,6 +164,7 @@
     switchTab('notes');
     askConsent();
     await Promise.all([loadNotes(), loadFriends()]);
+    startPingWatch();
   }
 
   async function ensureProfile(user, signupUsername) {
@@ -194,10 +195,11 @@
   function switchTab(tab) {
     state.tab = tab;
     Array.from($('tabs').children).forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-    ['notes', 'feed', 'friends', 'where'].forEach((t) => { $(t + '-panel').hidden = (t !== tab); });
+    ['notes', 'feed', 'friends', 'where', 'ping'].forEach((t) => { $(t + '-panel').hidden = (t !== tab); });
     if (tab === 'feed') loadFeed();
     if (tab === 'friends') loadFriends();
     if (tab === 'where') loadWhere();
+    if (tab === 'ping') { renderPingPanel(); loadPings(); }
   }
 
   $('tabs').addEventListener('click', (e) => {
@@ -429,7 +431,14 @@
     const { data, error } = await client.from('comments')
       .select('id, author, content, created_at')
       .eq('note_id', noteId).order('created_at', { ascending: true });
-    if (error || !data || !data.length) return;
+    if (error) {
+      if (/does not exist|relation|schema cache|Could not find/i.test(error.message || '')) {
+        stopPingWatch();
+        setMsg('ping-msg', '通知表还没建：到 Supabase 的 SQL 编辑器执行 supabase/pings.sql');
+      }
+      return;
+    }
+    if (!data || !data.length) return;
 
     const names = await namesFor(data.map((c) => c.author));
     $('own-comment-list').innerHTML = data.map((c) => `
@@ -660,8 +669,204 @@
     $('friend-name').value = '';
   });
 
+  /* ---------------- 通知（ping） ---------------- */
+  const PING_PRESETS = ['想你了', '吃饭了吗', '早点回家', '快回我消息', '睡觉啦', '打给我', '我到家了', '别忘带东西'];
+  const PING_SEEN_KEY = 'wjxjh_ping_seen';
+  let pingTargetId = null;
+  let pingChannel = null;
+  let pingTimer = null;
+  let alertTimers = [];
+  let audioCtx = null;
+
+  function pingSeenId() { try { return localStorage.getItem(PING_SEEN_KEY) || ''; } catch (e) { return ''; } }
+  function markPingSeen(id) { try { localStorage.setItem(PING_SEEN_KEY, id || ''); } catch (e) {} }
+
+  function pingName(uid) {
+    const f = (state.friends || []).find((x) => x.id === uid);
+    if (f) return f.username;
+    if (profile && profile.id === uid) return profile.username;
+    return 'TA';
+  }
+
+  function renderPingPanel() {
+    const box = $('ping-targets');
+    if (!state.friends.length) {
+      box.innerHTML = '<p class="empty">还没有好友</p>';
+      $('ping-target-hint').textContent = '先去「好友」页加对方，成为好友后才能发通知。';
+    } else {
+      if (!state.friends.some((f) => f.id === pingTargetId)) pingTargetId = state.friends[0].id;
+      box.innerHTML = state.friends.map((f) =>
+        '<button class="chip' + (f.id === pingTargetId ? ' on' : '') + '" data-target="' + esc(f.id) + '">' + esc(f.username) + '</button>'
+      ).join('');
+      $('ping-target-hint').textContent = '点一下名字切换对象，一次只通知一个人。';
+    }
+    const presetBox = $('ping-presets');
+    if (!presetBox.dataset.built) {
+      presetBox.dataset.built = '1';
+      presetBox.innerHTML = PING_PRESETS.map((t) =>
+        '<button class="chip" data-preset="' + esc(t) + '">' + esc(t) + '</button>'
+      ).join('');
+    }
+  }
+
+  async function sendPing() {
+    const body = $('ping-text').value.trim();
+    if (!pingTargetId) { setMsg('ping-msg', '先加一个好友'); return; }
+    if (!body) { setMsg('ping-msg', '写一句想说的，或者点上面的快捷短语'); return; }
+    $('ping-send').disabled = true;
+    try {
+      const { error } = await client.from('pings').insert({ sender: me.id, receiver: pingTargetId, kind: 'text', body });
+      if (error) throw error;
+      $('ping-text').value = '';
+      setMsg('ping-msg', '');
+      toast('通知已经发过去');
+      loadPings();
+    } catch (err) {
+      setMsg('ping-msg', friendlyError(err));
+    } finally {
+      $('ping-send').disabled = false;
+    }
+  }
+
+  async function loadPings() {
+    if (!me) return;
+    const { data, error } = await client.from('pings')
+      .select('id, sender, receiver, body, created_at, read_at')
+      .or('receiver.eq.' + me.id + ',sender.eq.' + me.id)
+      .order('created_at', { ascending: false })
+      .limit(30);
+    const box = $('ping-list');
+    if (error) { box.innerHTML = '<p class="empty">先执行 supabase/pings.sql 建通知表</p>'; return; }
+    if (!data || !data.length) { box.innerHTML = '<p class="empty">还没有通知。</p>'; return; }
+    box.innerHTML = data.map((p) => {
+      const out = p.sender === me.id;
+      const who = out ? ('我 → ' + pingName(p.receiver)) : (pingName(p.sender) + ' → 我');
+      return '<div class="ping-item' + (!out && !p.read_at ? ' unread' : '') + '">'
+        + '<div class="p-head"><span>' + esc(who) + '</span><span>' + fmtTime(p.created_at) + '</span></div>'
+        + '<p class="p-body">' + esc(p.body) + '</p></div>';
+    }).join('');
+  }
+
+  async function checkUnread() {
+    if (!me) return;
+    const { data, error } = await client.from('pings')
+      .select('id, sender, body, created_at')
+      .eq('receiver', me.id).is('read_at', null)
+      .order('created_at', { ascending: false }).limit(1);
+    if (error) {
+      if (/does not exist|relation|schema cache|Could not find/i.test(error.message || '')) {
+        stopPingWatch();
+        setMsg('ping-msg', '通知表还没建：到 Supabase 的 SQL 编辑器执行 supabase/pings.sql');
+      }
+      return;
+    }
+    if (!data || !data.length) return;
+    const p = data[0];
+    if (p.id === pingSeenId()) return;
+    markPingSeen(p.id);
+    showFullAlert(p);
+  }
+
+  function showFullAlert(p) {
+    $('ping-from').textContent = pingName(p.sender) + ' 找你';
+    $('ping-text-big').textContent = p.body;
+    $('ping-time').textContent = fmtTime(p.created_at);
+    const el = $('ping-alert');
+    el.hidden = false;
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    startAlarm();
+    try { if (window.WjNotify && WjNotify.notify) WjNotify.notify(pingName(p.sender) + ' 找你', p.body); } catch (e) {}
+    client.from('pings').update({ read_at: new Date().toISOString() }).eq('id', p.id).then(() => {});
+  }
+
+  function beep() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t0 = audioCtx.currentTime;
+      [0, .3, .6].forEach((d, i) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.value = i === 1 ? 620 : 880;
+        g.gain.setValueAtTime(0, t0 + d);
+        g.gain.linearRampToValueAtTime(.55, t0 + d + .05);
+        g.gain.linearRampToValueAtTime(0, t0 + d + .24);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t0 + d); o.stop(t0 + d + .26);
+      });
+    } catch (e) {}
+  }
+
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate([0, 700, 350, 700, 350, 700]); } catch (e) {} }
+
+  function startAlarm() {
+    stopAlarm();
+    buzz(); beep();
+    alertTimers.push(setInterval(buzz, 2200));
+    alertTimers.push(setInterval(beep, 2600));
+    alertTimers.push(setTimeout(stopAlarm, 60000));
+  }
+
+  function stopAlarm() {
+    alertTimers.forEach((h) => { clearInterval(h); clearTimeout(h); });
+    alertTimers = [];
+    try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+  }
+
+  function startPingWatch() {
+    stopPingWatch();
+    checkUnread();
+    pingTimer = setInterval(checkUnread, 15000);
+    try {
+      pingChannel = client.channel('pings-' + me.id)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pings', filter: 'receiver=eq.' + me.id }, (payload) => {
+          const p = payload.new;
+          if (!p || p.id === pingSeenId()) return;
+          markPingSeen(p.id);
+          showFullAlert(p);
+          loadPings();
+        })
+        .subscribe();
+    } catch (e) {}
+  }
+
+  function stopPingWatch() {
+    if (pingTimer) clearInterval(pingTimer);
+    pingTimer = null;
+    if (pingChannel) { try { client.removeChannel(pingChannel); } catch (e) {} pingChannel = null; }
+    stopAlarm();
+    $('ping-alert').hidden = true;
+  }
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUnread(); });
+
+  $('ping-presets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-preset]');
+    if (!b) return;
+    $('ping-text').value = b.dataset.preset;
+    $('ping-text').focus();
+  });
+  $('ping-targets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-target]');
+    if (!b) return;
+    pingTargetId = b.dataset.target;
+    renderPingPanel();
+  });
+  $('ping-send').addEventListener('click', sendPing);
+  $('ping-text').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendPing(); } });
+  $('ping-refresh').addEventListener('click', () => loadPings());
+  $('ping-ok').addEventListener('click', () => {
+    $('ping-alert').hidden = true;
+    stopAlarm();
+    loadPings();
+  });
+
   /* ---------------- 退出 ---------------- */
   $('logout').addEventListener('click', async () => {
+    stopPingWatch();
     await client.auth.signOut();
     if (loc.watchId !== null && geoSupported()) navigator.geolocation.clearWatch(loc.watchId);
     loc.watchId = null;
