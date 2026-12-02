@@ -531,6 +531,7 @@
   /* ---------------- 网易云音乐 ---------------- */
   const MUSIC_KEY = 'wjxjh_music_v1';
   const DEFAULT_TRACKS = [
+    { id: 'bgm', name: '属于我们的空间', artist: '内置音乐 · 不联网也能听' },
     { id: 1330348068, name: '起风了', artist: '冯沁苑（买辣椒也用券）' },
     { id: 2067672521, name: '爱你', artist: '王心凌' },
     { id: 33361687, name: '有一点动心', artist: '陈奕迅' },
@@ -539,18 +540,24 @@
     { id: 26608741, name: '甜蜜蜜', artist: '邓丽君' }
   ];
   let tracks = (function () {
+    let list = null;
     try {
       const saved = JSON.parse(localStorage.getItem(MUSIC_KEY) || '[]');
-      if (saved && saved.length) return saved;
+      if (saved && saved.length) list = saved;
     } catch (e) {}
-    return DEFAULT_TRACKS.slice();
+    list = list || DEFAULT_TRACKS.slice();
+    if (!list.some((t) => t.id === 'bgm')) list.unshift(DEFAULT_TRACKS[0]);
+    return list;
   })();
   let trackIndex = 0;
 
   function saveTracks() {
     try { localStorage.setItem(MUSIC_KEY, JSON.stringify(tracks)); } catch (e) {}
   }
-  function musicSrc(id) { return 'https://music.163.com/song/media/outer/url?id=' + id + '.mp3'; }
+  function musicSrc(id) {
+    if (id === 'bgm') return window.BGM_DATA || '';
+    return 'https://music.163.com/song/media/outer/url?id=' + id + '.mp3';
+  }
 
   function paintMusic() {
     const t = tracks[trackIndex];
@@ -587,9 +594,10 @@
     trackIndex = (i + tracks.length) % tracks.length;
     const t = tracks[trackIndex];
     const audio = $('m-audio');
+    audio.loop = (t.id === 'bgm');
     audio.src = musicSrc(t.id);
     if (autoplay !== false) {
-      audio.play().catch(() => { openPlayer(t); });
+      audio.play().catch(() => { if (t.id !== 'bgm') toast('网易云的歌连不上网络，先放内置音乐'); });
     }
     paintMusic();
     renderPlaylist();
@@ -637,14 +645,18 @@
   $('m-audio').addEventListener('play', paintMusic);
   $('m-audio').addEventListener('pause', paintMusic);
   $('m-audio').addEventListener('error', () => {
-    if ($('m-audio').src) { toast('直链播不了，已切到网易云官方播放器'); openPlayer(tracks[trackIndex]); }
-    paintMusic();
+    if (!$('m-audio').src) { paintMusic(); return; }
+    const t = tracks[trackIndex];
+    if (t && t.id === 'bgm') { toast('内置音乐加载失败，刷新一下试试'); paintMusic(); return; }
+    toast('这首要联网才能播，已切到内置音乐');
+    playTrack(0, true);
   });
   $('player-close').addEventListener('click', () => { $('player-sheet').hidden = true; });
   $('music-list').addEventListener('click', (e) => {
     const del = e.target.closest('[data-del]');
     if (del) {
       const i = Number(del.dataset.del);
+      if (tracks[i] && tracks[i].id === 'bgm') { toast('内置音乐不能移除'); return; }
       tracks.splice(i, 1); saveTracks();
       if (trackIndex >= tracks.length) trackIndex = 0;
       renderPlaylist(); paintMusic();
