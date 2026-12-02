@@ -528,5 +528,121 @@
     showAuth();
   });
 
+  /* ---------------- 网易云音乐 ---------------- */
+  const MUSIC_KEY = 'wjxjh_music_v1';
+  const DEFAULT_TRACKS = [
+    { id: 1330348068, name: '起风了', artist: '冯沁苑（买辣椒也用券）' },
+    { id: 2067672521, name: '爱你', artist: '王心凌' },
+    { id: 33361687, name: '有一点动心', artist: '陈奕迅' },
+    { id: 209615, name: '今天你要嫁给我', artist: '蔡依林' },
+    { id: 25641146, name: '最浪漫的事', artist: '金志文' },
+    { id: 26608741, name: '甜蜜蜜', artist: '邓丽君' }
+  ];
+  let tracks = (function () {
+    try {
+      const saved = JSON.parse(localStorage.getItem(MUSIC_KEY) || '[]');
+      if (saved && saved.length) return saved;
+    } catch (e) {}
+    return DEFAULT_TRACKS.slice();
+  })();
+  let trackIndex = 0;
+
+  function saveTracks() {
+    try { localStorage.setItem(MUSIC_KEY, JSON.stringify(tracks)); } catch (e) {}
+  }
+  function musicSrc(id) { return 'https://music.163.com/song/media/outer/url?id=' + id + '.mp3'; }
+
+  function paintMusic() {
+    const t = tracks[trackIndex];
+    const audio = $('m-audio');
+    $('m-name').textContent = t ? t.name : '我们的歌';
+    $('m-artist').textContent = t ? (t.artist || '网易云音乐') : '属于我们的空间';
+    $('m-play').textContent = (!audio.paused && t) ? '⏸' : '▶';
+    $('m-disc').classList.toggle('spin', !audio.paused && !!t);
+  }
+
+  function renderPlaylist() {
+    const box = $('music-list');
+    if (!tracks.length) { box.innerHTML = '<p class="empty">歌单还是空的，加一首吧。</p>'; return; }
+    box.innerHTML = tracks.map((t, i) => `
+      <div class="row music-row${i === trackIndex ? ' playing' : ''}" data-i="${i}">
+        <div class="music-meta">
+          <div class="row-title">${i + 1}. ${t.name}</div>
+          <div class="row-sub">${t.artist || '网易云音乐'} · ID ${t.id}</div>
+        </div>
+        <button class="btn small ghost" data-del="${i}">移除</button>
+      </div>`).join('');
+  }
+
+  function playTrack(i, autoplay) {
+    if (!tracks.length) return;
+    trackIndex = (i + tracks.length) % tracks.length;
+    const t = tracks[trackIndex];
+    const audio = $('m-audio');
+    audio.src = musicSrc(t.id);
+    if (autoplay !== false) audio.play().catch(() => {});
+    paintMusic();
+    renderPlaylist();
+  }
+
+  function parseSongId(text) {
+    const s = (text || '').trim();
+    const m = s.match(/id=([0-9]{3,})/) || s.match(/song\/([0-9]{3,})/) || s.match(/^([0-9]{3,})$/);
+    return m ? m[1] : null;
+  }
+
+  function addTrack(id) {
+    if (tracks.some((t) => String(t.id) === String(id))) { setMsg('music-msg', '歌单里已经有这首了'); return; }
+    const track = { id: Number(id), name: '网易云歌曲 ' + id, artist: '正在读取歌名…', added: true };
+    tracks.push(track); saveTracks(); renderPlaylist();
+    setMsg('music-msg', '已加入，正在获取歌名…');
+    // 用公共接口补全歌名（失败则保留 ID 占位）
+    fetch('https://music.163.com/api/song/detail?ids=%5B' + id + '%5D')
+      .then((r) => r.json())
+      .then((d) => {
+        const s = (d.songs || [])[0];
+        if (!s) return;
+        track.name = s.name;
+        track.artist = (s.artists || []).map((a) => a.name).join(' / ') || '网易云音乐';
+        saveTracks(); renderPlaylist(); paintMusic();
+      })
+      .catch(() => { setMsg('music-msg', '已加入歌单，歌名稍后会自动补全'); });
+    if (tracks.length === 1 || trackIndex === tracks.length - 2) playTrack(tracks.length - 1, true);
+  }
+
+  $('m-play').addEventListener('click', () => {
+    const audio = $('m-audio');
+    if (!tracks.length) { toast('先加一首歌'); return; }
+    if (!audio.src) { playTrack(trackIndex, true); return; }
+    if (audio.paused) audio.play().catch(() => toast('这首歌暂时播不了，换一首')); else audio.pause();
+    setTimeout(paintMusic, 60);
+  });
+  $('m-next').addEventListener('click', () => playTrack(trackIndex + 1, true));
+  $('m-open').addEventListener('click', () => { renderPlaylist(); $('music-sheet').hidden = false; });
+  $('music-close').addEventListener('click', () => { $('music-sheet').hidden = true; });
+  $('m-audio').addEventListener('ended', () => playTrack(trackIndex + 1, true));
+  $('m-audio').addEventListener('play', paintMusic);
+  $('m-audio').addEventListener('pause', paintMusic);
+  $('m-audio').addEventListener('error', () => { if ($('m-audio').src) toast('这首歌暂时播不了，换一首试试'); paintMusic(); });
+  $('music-list').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      const i = Number(del.dataset.del);
+      tracks.splice(i, 1); saveTracks();
+      if (trackIndex >= tracks.length) trackIndex = 0;
+      renderPlaylist(); paintMusic();
+      return;
+    }
+    const row = e.target.closest('.music-row');
+    if (row) playTrack(Number(row.dataset.i), true);
+  });
+  $('music-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = parseSongId($('music-link').value);
+    if (!id) { setMsg('music-msg', '没认出歌曲 ID，请粘贴网易云歌曲页链接'); return; }
+    addTrack(id);
+    $('music-link').value = '';
+  });
+
   boot();
  })();

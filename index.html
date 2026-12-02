@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>共笔 · 和好友共享的笔记</title>
+<title>wj^xjh · 属于我们的空间</title>
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -12,8 +12,8 @@
   <!-- 登录 / 注册 -->
   <section id="auth-view" class="view">
     <div class="auth-head">
-      <h1>共笔</h1>
-      <p>写自己的笔记，和好友互看、互留言</p>
+      <h1 class="brand">wj^xjh</h1>
+      <p>属于我们的空间</p>
     </div>
 
     <div class="segmented" id="auth-mode">
@@ -142,6 +142,42 @@
       </form>
     </div>
   </section>
+
+  <!-- 我们的歌单 -->
+  <section id="music-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="music-close">返回</button>
+      <span class="sheet-title">我们的歌单</span>
+      <span></span>
+    </div>
+    <div class="sheet-body">
+      <div id="music-list" class="list"></div>
+      <form id="music-form" class="card form compact">
+        <label class="field">
+          <span>添加一首网易云的歌</span>
+          <input id="music-link" type="text" placeholder="粘贴歌曲分享链接，或直接填歌曲 ID" />
+        </label>
+        <button class="btn primary block" type="submit">加入歌单</button>
+        <p class="msg" id="music-msg"></p>
+      </form>
+      <p class="footnote">歌单里只有你们两个人看得到，换歌会自动保存。</p>
+    </div>
+  </section>
+
+  <!-- 音乐条 -->
+  <div id="music-bar" class="music-bar">
+    <div class="m-disc" id="m-disc">♪</div>
+    <div class="m-text">
+      <div class="m-name" id="m-name">我们的歌</div>
+      <div class="m-artist" id="m-artist">属于我们的空间</div>
+    </div>
+    <button id="m-play" class="m-btn" title="播放 / 暂停">▶</button>
+    <button id="m-next" class="m-btn" title="下一首">⏭</button>
+    <button id="m-open" class="m-btn" title="歌单">☰</button>
+  </div>
+  <audio id="m-audio" preload="none"></audio>
+
+  <footer class="site-foot">属于我们的空间</footer>
 
   <div id="toast" class="toast" hidden></div>
 </div>
