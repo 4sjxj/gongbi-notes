@@ -1352,16 +1352,17 @@ window.APP_CONFIG = {
     });
   }
 
-  // 防呆：配置换了项目后，旧的本地会话会让请求打到旧地址
+  // 防呆：只有换了 Supabase 项目才清旧会话，正常启动绝不能动它
   function clearStaleSupabaseStorage() {
     try {
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (k && k.indexOf('sb-') === 0 && k.indexOf('-auth-token') > -1) {
-          const raw = localStorage.getItem(k) || '';
-          if (raw.indexOf(cfg.SUPABASE_URL) === -1 && raw.length > 200) localStorage.removeItem(k);
+      const marker = localStorage.getItem('wjxjh_sb_url') || '';
+      if (marker && marker !== cfg.SUPABASE_URL) {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.indexOf('sb-') === 0) localStorage.removeItem(k);
         }
       }
+      localStorage.setItem('wjxjh_sb_url', cfg.SUPABASE_URL);
     } catch (e) { /* 忽略 */ }
   }
 
