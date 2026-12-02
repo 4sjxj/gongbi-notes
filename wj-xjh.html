@@ -747,7 +747,7 @@ body { background: transparent; }
 
       <div class="card form compact">
         <label class="field">
-          <span>按用户名添加</span>
+          <span>按用户名添加对象（只能有一个）</span>
           <input id="friend-name" type="text" placeholder="输入对方的用户名" />
         </label>
         <button class="btn primary block" id="add-friend">发送好友申请</button>
@@ -757,8 +757,8 @@ body { background: transparent; }
       <h3 class="sub">待我处理</h3>
       <div id="requests-list" class="list"><p class="empty">没有待处理的申请。</p></div>
 
-      <h3 class="sub">我的好友</h3>
-      <div id="friends-list" class="list"><p class="empty">还没有好友。</p></div>
+      <h3 class="sub">我的对象</h3>
+      <div id="friends-list" class="list"><p class="empty">还没有对象，输入对方用户名发申请。</p></div>
     </section>
 
     <!-- 位置 -->
@@ -902,7 +902,7 @@ body { background: transparent; }
         </button>
         <button class="menu-row" id="go-period">
           <span class="menu-emoji">◐</span>
-          <span class="menu-main"><span class="menu-title">经期记录</span><span class="menu-sub">量、情绪、症状，算自己的周期</span></span>
+          <span class="menu-main"><span class="menu-title">经期记录</span><span class="menu-sub">量、情绪、症状，两个人一起看</span></span>
           <span class="menu-arrow">›</span>
         </button>
         <button class="menu-row" id="go-music">
@@ -1019,6 +1019,7 @@ body { background: transparent; }
       <button class="link strong" id="period-toggle">记一次</button>
     </div>
     <div class="sheet-body">
+      <div class="chips" id="period-people"></div>
       <div id="period-summary" class="period-card">
         <p class="pc-label">今天是周期第</p>
         <div class="pc-days" id="pc-days">—<small>天</small></div>
@@ -1077,7 +1078,7 @@ body { background: transparent; }
 
       <h3 class="sub">历史记录</h3>
       <div id="period-list" class="list"><p class="empty">还没有记录。</p></div>
-      <p class="footnote">这里的数字只是根据你记录的日期做的自我观察参考，不构成医疗诊断。周期长期短于 21 天、长于 35 天，或疼痛、出血异常，建议去医院看妇科。</p>
+      <p class="footnote">经期记录只有你们两个人能看到，别人看不到。上面的天数按当前选中那个人的记录来算，只是自我观察参考，不构成医疗诊断。周期长期短于 21 天、长于 35 天，或疼痛、出血异常，建议去医院看妇科。</p>
     </div>
   </section>
 
@@ -1834,6 +1835,7 @@ window.APP_CONFIG = {
     const acc = e.target.closest('[data-accept]');
     const rej = e.target.closest('[data-reject]');
     if (acc) {
+      if (state.friends.length >= 1) { toast('你已经有对象了，一个人只能有一个'); return; }
       const { error } = await client.from('friendships')
         .update({ status: 'accepted' }).eq('id', acc.dataset.accept).eq('addressee', me.id);
       if (error) toast(friendlyError(error)); else { toast('已成为好友'); loadFriends(); }
@@ -1844,6 +1846,7 @@ window.APP_CONFIG = {
   });
 
   $('add-friend').addEventListener('click', async () => {
+    if (state.friends.length >= 1) { setMsg('friend-msg', '你已经有对象了，一个人只能有一个'); return; }
     const name = $('friend-name').value.trim();
     setMsg('friend-msg', '');
     if (!name) { setMsg('friend-msg', '请输入对方的用户名'); return; }
@@ -2396,6 +2399,7 @@ window.APP_CONFIG = {
   let periodMood = '';
   let periodSymptoms = [];
   let cycleCache = [];
+  let periodViewId = null;
 
   function resetPeriodForm() {
     periodFlow = 'medium';
@@ -2411,10 +2415,22 @@ window.APP_CONFIG = {
     setMsg('period-msg', '');
   }
 
+  function renderPeriodPeople() {
+    const box = $('period-people');
+    if (!periodViewId) periodViewId = me.id;
+    const people = [{ id: me.id, label: '我(' + ((profile && profile.username) || '我') + ')' }]
+      .concat((state.friends || []).map((f) => ({ id: f.id, label: f.username })));
+    box.innerHTML = people.map((p) =>
+      '<button class="chip' + (p.id === periodViewId ? ' on' : '') + '" data-period-person="' + esc(p.id) + '">' + esc(p.label) + '</button>'
+    ).join('') + '<span class="row-sub" style="align-self:center">看谁的周期</span>';
+  }
+
   async function loadCycles() {
+    if (!periodViewId) periodViewId = me.id;
+    renderPeriodPeople();
     const { data, error } = await client.from('cycles')
-      .select('id, start_date, end_date, flow, mood, symptoms, note')
-      .order('start_date', { ascending: false }).limit(36);
+      .select('id, owner, start_date, end_date, flow, mood, symptoms, note')
+      .order('start_date', { ascending: false }).limit(60);
     if (error) {
       $('period-list').innerHTML = '<p class="empty">先执行 supabase/extras.sql 建经期表</p>';
       return;
@@ -2424,10 +2440,20 @@ window.APP_CONFIG = {
     renderPeriodSummary();
   }
 
+  $('period-people').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-period-person]');
+    if (!b) return;
+    periodViewId = b.dataset.periodPerson;
+    renderPeriodPeople();
+    renderPeriods();
+    renderPeriodSummary();
+  });
+
   function renderPeriods() {
     const box = $('period-list');
-    if (!cycleCache.length) { box.innerHTML = '<p class="empty">还没有记录。</p>'; return; }
-    box.innerHTML = cycleCache.map((c) => {
+    const mine = (cycleCache || []).filter((c) => (c.owner || me.id) === periodViewId);
+    if (!mine.length) { box.innerHTML = '<p class="empty">这个人还没有记录。</p>'; return; }
+    box.innerHTML = mine.map((c) => {
       const span = c.end_date ? (dayNum(c.end_date) - dayNum(c.start_date) + 1) + ' 天' : '进行中';
       const sym = (c.symptoms || []).map((x) => '<span class="pd-chip">' + esc(x) + '</span>').join('');
       const meta = [ '量 ' + (FLOW_LABEL[c.flow] || '中'), c.mood ? '情绪 ' + c.mood : '', span ].filter(Boolean).join(' · ');
@@ -2440,7 +2466,8 @@ window.APP_CONFIG = {
 
   function renderPeriodSummary() {
     const daysBox = $('pc-days'), phaseBox = $('pc-phase');
-    if (!cycleCache.length) {
+    const list = (cycleCache || []).filter((c) => (c.owner || me.id) === periodViewId);
+    if (!list.length) {
       daysBox.innerHTML = '—<small>天</small>';
       phaseBox.textContent = '记录一次就能开始算';
       $('pc-next').textContent = '—';
@@ -2449,7 +2476,7 @@ window.APP_CONFIG = {
       $('period-insight').innerHTML = '<p class="row-sub">至少记录 2 次，才能看周期是否稳定。</p>';
       return;
     }
-    const starts = cycleCache.map((c) => dayNum(c.start_date)).sort((a, b) => b - a);
+    const starts = list.map((c) => dayNum(c.start_date)).sort((a, b) => b - a);
     const last = starts[0];
     const dayNow = todayNum() - last + 1;
     daysBox.innerHTML = Math.max(1, dayNow) + '<small>天</small>';
@@ -2463,7 +2490,7 @@ window.APP_CONFIG = {
       : 0;
 
     // 经期长度
-    const lens = cycleCache.filter((c) => c.end_date).map((c) => dayNum(c.end_date) - dayNum(c.start_date) + 1);
+    const lens = list.filter((c) => c.end_date).map((c) => dayNum(c.end_date) - dayNum(c.start_date) + 1);
     const avgLen = lens.length ? (lens.reduce((a, b) => a + b, 0) / lens.length).toFixed(1) : '—';
 
     const nextDay = last + avg;
@@ -2481,7 +2508,7 @@ window.APP_CONFIG = {
     phaseBox.textContent = phase;
 
     const notes = [];
-    notes.push('已记录 ' + cycleCache.length + ' 次，平均周期 ' + (diffs.length ? avg + ' 天' : '数据不足') + '。');
+    notes.push('已记录 ' + list.length + ' 次，平均周期 ' + (diffs.length ? avg + ' 天' : '数据不足') + '。');
     if (diffs.length >= 2) {
       const min = Math.min(...diffs), max = Math.max(...diffs);
       notes.push('周期在 ' + min + '–' + max + ' 天之间波动，' + (std <= 5 ? '比较规律。' : '波动偏大（相差 ' + (max - min) + ' 天），先继续记录观察。'));
@@ -2501,6 +2528,7 @@ window.APP_CONFIG = {
     $('menu-sheet').hidden = true;
     $('period-sheet').hidden = false;
     $('period-form').hidden = true;
+    periodViewId = me.id;
     resetPeriodForm();
     await loadCycles();
   });

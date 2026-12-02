@@ -87,7 +87,7 @@
 
       <div class="card form compact">
         <label class="field">
-          <span>按用户名添加</span>
+          <span>按用户名添加对象（只能有一个）</span>
           <input id="friend-name" type="text" placeholder="输入对方的用户名" />
         </label>
         <button class="btn primary block" id="add-friend">发送好友申请</button>
@@ -97,8 +97,8 @@
       <h3 class="sub">待我处理</h3>
       <div id="requests-list" class="list"><p class="empty">没有待处理的申请。</p></div>
 
-      <h3 class="sub">我的好友</h3>
-      <div id="friends-list" class="list"><p class="empty">还没有好友。</p></div>
+      <h3 class="sub">我的对象</h3>
+      <div id="friends-list" class="list"><p class="empty">还没有对象，输入对方用户名发申请。</p></div>
     </section>
 
     <!-- 位置 -->
@@ -242,7 +242,7 @@
         </button>
         <button class="menu-row" id="go-period">
           <span class="menu-emoji">◐</span>
-          <span class="menu-main"><span class="menu-title">经期记录</span><span class="menu-sub">量、情绪、症状，算自己的周期</span></span>
+          <span class="menu-main"><span class="menu-title">经期记录</span><span class="menu-sub">量、情绪、症状，两个人一起看</span></span>
           <span class="menu-arrow">›</span>
         </button>
         <button class="menu-row" id="go-music">
@@ -359,6 +359,7 @@
       <button class="link strong" id="period-toggle">记一次</button>
     </div>
     <div class="sheet-body">
+      <div class="chips" id="period-people"></div>
       <div id="period-summary" class="period-card">
         <p class="pc-label">今天是周期第</p>
         <div class="pc-days" id="pc-days">—<small>天</small></div>
@@ -417,7 +418,7 @@
 
       <h3 class="sub">历史记录</h3>
       <div id="period-list" class="list"><p class="empty">还没有记录。</p></div>
-      <p class="footnote">这里的数字只是根据你记录的日期做的自我观察参考，不构成医疗诊断。周期长期短于 21 天、长于 35 天，或疼痛、出血异常，建议去医院看妇科。</p>
+      <p class="footnote">经期记录只有你们两个人能看到，别人看不到。上面的天数按当前选中那个人的记录来算，只是自我观察参考，不构成医疗诊断。周期长期短于 21 天、长于 35 天，或疼痛、出血异常，建议去医院看妇科。</p>
     </div>
   </section>
 

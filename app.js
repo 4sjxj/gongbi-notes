@@ -627,6 +627,7 @@
     const acc = e.target.closest('[data-accept]');
     const rej = e.target.closest('[data-reject]');
     if (acc) {
+      if (state.friends.length >= 1) { toast('你已经有对象了，一个人只能有一个'); return; }
       const { error } = await client.from('friendships')
         .update({ status: 'accepted' }).eq('id', acc.dataset.accept).eq('addressee', me.id);
       if (error) toast(friendlyError(error)); else { toast('已成为好友'); loadFriends(); }
@@ -637,6 +638,7 @@
   });
 
   $('add-friend').addEventListener('click', async () => {
+    if (state.friends.length >= 1) { setMsg('friend-msg', '你已经有对象了，一个人只能有一个'); return; }
     const name = $('friend-name').value.trim();
     setMsg('friend-msg', '');
     if (!name) { setMsg('friend-msg', '请输入对方的用户名'); return; }
@@ -1189,6 +1191,7 @@
   let periodMood = '';
   let periodSymptoms = [];
   let cycleCache = [];
+  let periodViewId = null;
 
   function resetPeriodForm() {
     periodFlow = 'medium';
@@ -1204,10 +1207,22 @@
     setMsg('period-msg', '');
   }
 
+  function renderPeriodPeople() {
+    const box = $('period-people');
+    if (!periodViewId) periodViewId = me.id;
+    const people = [{ id: me.id, label: '我(' + ((profile && profile.username) || '我') + ')' }]
+      .concat((state.friends || []).map((f) => ({ id: f.id, label: f.username })));
+    box.innerHTML = people.map((p) =>
+      '<button class="chip' + (p.id === periodViewId ? ' on' : '') + '" data-period-person="' + esc(p.id) + '">' + esc(p.label) + '</button>'
+    ).join('') + '<span class="row-sub" style="align-self:center">看谁的周期</span>';
+  }
+
   async function loadCycles() {
+    if (!periodViewId) periodViewId = me.id;
+    renderPeriodPeople();
     const { data, error } = await client.from('cycles')
-      .select('id, start_date, end_date, flow, mood, symptoms, note')
-      .order('start_date', { ascending: false }).limit(36);
+      .select('id, owner, start_date, end_date, flow, mood, symptoms, note')
+      .order('start_date', { ascending: false }).limit(60);
     if (error) {
       $('period-list').innerHTML = '<p class="empty">先执行 supabase/extras.sql 建经期表</p>';
       return;
@@ -1217,10 +1232,20 @@
     renderPeriodSummary();
   }
 
+  $('period-people').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-period-person]');
+    if (!b) return;
+    periodViewId = b.dataset.periodPerson;
+    renderPeriodPeople();
+    renderPeriods();
+    renderPeriodSummary();
+  });
+
   function renderPeriods() {
     const box = $('period-list');
-    if (!cycleCache.length) { box.innerHTML = '<p class="empty">还没有记录。</p>'; return; }
-    box.innerHTML = cycleCache.map((c) => {
+    const mine = (cycleCache || []).filter((c) => (c.owner || me.id) === periodViewId);
+    if (!mine.length) { box.innerHTML = '<p class="empty">这个人还没有记录。</p>'; return; }
+    box.innerHTML = mine.map((c) => {
       const span = c.end_date ? (dayNum(c.end_date) - dayNum(c.start_date) + 1) + ' 天' : '进行中';
       const sym = (c.symptoms || []).map((x) => '<span class="pd-chip">' + esc(x) + '</span>').join('');
       const meta = [ '量 ' + (FLOW_LABEL[c.flow] || '中'), c.mood ? '情绪 ' + c.mood : '', span ].filter(Boolean).join(' · ');
@@ -1233,7 +1258,8 @@
 
   function renderPeriodSummary() {
     const daysBox = $('pc-days'), phaseBox = $('pc-phase');
-    if (!cycleCache.length) {
+    const list = (cycleCache || []).filter((c) => (c.owner || me.id) === periodViewId);
+    if (!list.length) {
       daysBox.innerHTML = '—<small>天</small>';
       phaseBox.textContent = '记录一次就能开始算';
       $('pc-next').textContent = '—';
@@ -1242,7 +1268,7 @@
       $('period-insight').innerHTML = '<p class="row-sub">至少记录 2 次，才能看周期是否稳定。</p>';
       return;
     }
-    const starts = cycleCache.map((c) => dayNum(c.start_date)).sort((a, b) => b - a);
+    const starts = list.map((c) => dayNum(c.start_date)).sort((a, b) => b - a);
     const last = starts[0];
     const dayNow = todayNum() - last + 1;
     daysBox.innerHTML = Math.max(1, dayNow) + '<small>天</small>';
@@ -1256,7 +1282,7 @@
       : 0;
 
     // 经期长度
-    const lens = cycleCache.filter((c) => c.end_date).map((c) => dayNum(c.end_date) - dayNum(c.start_date) + 1);
+    const lens = list.filter((c) => c.end_date).map((c) => dayNum(c.end_date) - dayNum(c.start_date) + 1);
     const avgLen = lens.length ? (lens.reduce((a, b) => a + b, 0) / lens.length).toFixed(1) : '—';
 
     const nextDay = last + avg;
@@ -1274,7 +1300,7 @@
     phaseBox.textContent = phase;
 
     const notes = [];
-    notes.push('已记录 ' + cycleCache.length + ' 次，平均周期 ' + (diffs.length ? avg + ' 天' : '数据不足') + '。');
+    notes.push('已记录 ' + list.length + ' 次，平均周期 ' + (diffs.length ? avg + ' 天' : '数据不足') + '。');
     if (diffs.length >= 2) {
       const min = Math.min(...diffs), max = Math.max(...diffs);
       notes.push('周期在 ' + min + '–' + max + ' 天之间波动，' + (std <= 5 ? '比较规律。' : '波动偏大（相差 ' + (max - min) + ' 天），先继续记录观察。'));
@@ -1294,6 +1320,7 @@
     $('menu-sheet').hidden = true;
     $('period-sheet').hidden = false;
     $('period-form').hidden = true;
+    periodViewId = me.id;
     resetPeriodForm();
     await loadCycles();
   });
