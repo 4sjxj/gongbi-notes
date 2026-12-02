@@ -531,7 +531,7 @@
   /* ---------------- 网易云音乐 ---------------- */
   const MUSIC_KEY = 'wjxjh_music_v1';
   const DEFAULT_TRACKS = [
-    { id: 'bgm', name: '属于我们的空间', artist: '内置音乐 · 不联网也能听' },
+    { id: 'bgm', name: '岁月神偷', artist: '金玟岐 · 循环播放' },
     { id: 1330348068, name: '起风了', artist: '冯沁苑（买辣椒也用券）' },
     { id: 2067672521, name: '爱你', artist: '王心凌' },
     { id: 33361687, name: '有一点动心', artist: '陈奕迅' },
@@ -546,7 +546,9 @@
       if (saved && saved.length) list = saved;
     } catch (e) {}
     list = list || DEFAULT_TRACKS.slice();
-    if (!list.some((t) => t.id === 'bgm')) list.unshift(DEFAULT_TRACKS[0]);
+    const bgm = list.find((t) => t.id === 'bgm');
+    if (!bgm) list.unshift(DEFAULT_TRACKS[0]);
+    else { bgm.name = DEFAULT_TRACKS[0].name; bgm.artist = DEFAULT_TRACKS[0].artist; }
     return list;
   })();
   let trackIndex = 0;
@@ -637,7 +639,7 @@
     $('player-sheet').hidden = false;
   }
 
-  let loopOn = localStorage.getItem('wjxjh_loop') === '1';
+  let loopOn = localStorage.getItem('wjxjh_loop') !== '0';
 
   function paintLoop() {
     $('loop-toggle').textContent = '循环：' + (loopOn ? '开' : '关');
