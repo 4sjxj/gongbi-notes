@@ -328,7 +328,7 @@
 
   /* 物理返回键 / 手势返回：先关最上层的页面，再退出 */
   window.__appBack = function () {
-    const order = ['consent', 'player-sheet', 'music-sheet', 'loveclock-sheet', 'moments-sheet', 'menu-sheet', 'editor-view', 'reader-view'];
+    const order = ['consent', 'player-sheet', 'music-sheet', 'wish-sheet', 'period-sheet', 'loveclock-sheet', 'moments-sheet', 'menu-sheet', 'editor-view', 'reader-view'];
     for (let i = 0; i < order.length; i++) {
       const el = $(order[i]);
       if (el && !el.hidden) {
@@ -1055,6 +1055,299 @@
       setMsg('moment-msg', friendlyError(err));
     } finally {
       $('moment-save').disabled = false;
+    }
+  });
+
+  /* ---------------- 心愿小纸条 ---------------- */
+  const FLOW_LABEL = { light: '少', medium: '中', heavy: '多' };
+  let wishTargetId = null;
+  let wishFilter = 'all';
+  let wishCache = [];
+
+  function dayNum(str) {
+    if (!str) return null;
+    const p = String(str).split('-').map(Number);
+    return Date.UTC(p[0], (p[1] || 1) - 1, p[2] || 1) / 86400000;
+  }
+  function dateStr(ms) {
+    const d = new Date(ms);
+    return d.getUTCFullYear() + '.' + pad2(d.getUTCMonth() + 1) + '.' + pad2(d.getUTCDate());
+  }
+  function todayNum() {
+    const n = new Date();
+    return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / 86400000;
+  }
+
+  function renderWishTargets() {
+    const box = $('wish-targets');
+    if (!state.friends.length) {
+      box.innerHTML = '<p class="empty">还没有好友</p>';
+      return;
+    }
+    if (!state.friends.some((f) => f.id === wishTargetId)) wishTargetId = state.friends[0].id;
+    box.innerHTML = state.friends.map((f) =>
+      '<button class="chip' + (f.id === wishTargetId ? ' on' : '') + '" data-wish-target="' + esc(f.id) + '">' + esc(f.username) + '</button>'
+    ).join('');
+  }
+
+  async function loadWishes() {
+    const box = $('wish-list');
+    const { data, error } = await client.from('wishes')
+      .select('id, sender, receiver, content, status, created_at, done_at')
+      .order('created_at', { ascending: false }).limit(100);
+    if (error) { box.innerHTML = '<p class="empty">先执行 supabase/extras.sql 建纸条表</p>'; return; }
+    wishCache = data || [];
+    renderWishes();
+  }
+
+  function renderWishes() {
+    const box = $('wish-list');
+    const rows = wishCache.filter((w) => {
+      if (wishFilter === 'mine') return w.sender === me.id;
+      if (wishFilter === 'toMe') return w.receiver === me.id;
+      if (wishFilter === 'open') return w.status !== 'done';
+      return true;
+    });
+    if (!rows.length) { box.innerHTML = '<p class="empty">这里还空着。</p>'; return; }
+    box.innerHTML = rows.map((w) => {
+      const toMe = w.receiver === me.id;
+      const done = w.status === 'done';
+      const who = w.sender === me.id ? ('我 → ' + pingName(w.receiver)) : (pingName(w.sender) + ' → 我');
+      return '<div class="wish-card' + (done ? ' done' : '') + '">'
+        + '<div class="w-head"><span>' + esc(who) + '</span><span>' + fmtTime(w.created_at) + '</span></div>'
+        + '<p class="w-text">' + esc(w.content) + '</p>'
+        + '<div class="w-foot">'
+        + '<span class="w-state">' + (done ? '已经实现啦' : '还等着') + '</span>'
+        + (toMe && !done ? '<button class="wish-check" data-wish-done="' + esc(w.id) + '">实现啦</button>' : '')
+        + '</div></div>';
+    }).join('');
+  }
+
+  async function saveWish() {
+    const text = $('wish-text').value.trim();
+    if (!wishTargetId) { setMsg('wish-msg', '先加一个好友'); return; }
+    if (!text) { setMsg('wish-msg', '写一句心愿吧'); return; }
+    $('wish-save').disabled = true;
+    try {
+      const { error } = await client.from('wishes').insert({ sender: me.id, receiver: wishTargetId, content: text });
+      if (error) throw error;
+      $('wish-text').value = '';
+      setMsg('wish-msg', '');
+      $('wish-form').hidden = true;
+      toast('纸条已经递过去');
+      loadWishes();
+      try { if (window.WjNotify && WjNotify.notify) WjNotify.notify('收到一张心愿小纸条', text); } catch (e) {}
+    } catch (err) {
+      setMsg('wish-msg', friendlyError(err));
+    } finally {
+      $('wish-save').disabled = false;
+    }
+  }
+
+  $('go-wish').addEventListener('click', async () => {
+    $('menu-sheet').hidden = true;
+    $('wish-sheet').hidden = false;
+    $('wish-form').hidden = true;
+    renderWishTargets();
+    await loadWishes();
+  });
+  $('wish-close').addEventListener('click', () => { $('wish-sheet').hidden = true; });
+  $('wish-toggle').addEventListener('click', () => {
+    const f = $('wish-form');
+    f.hidden = !f.hidden;
+    if (!f.hidden) { renderWishTargets(); setMsg('wish-msg', ''); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+  $('wish-targets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-wish-target]');
+    if (!b) return;
+    wishTargetId = b.dataset.wishTarget;
+    renderWishTargets();
+  });
+  $('wish-filters').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-filter]');
+    if (!b) return;
+    wishFilter = b.dataset.filter;
+    Array.from($('wish-filters').children).forEach((c) => c.classList.toggle('on', c === b));
+    renderWishes();
+  });
+  $('wish-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-wish-done]');
+    if (!b) return;
+    try {
+      const { error } = await client.from('wishes')
+        .update({ status: 'done', done_at: new Date().toISOString() })
+        .eq('id', b.dataset.wishDone).eq('receiver', me.id);
+      if (error) throw error;
+      toast('标记为已实现');
+      loadWishes();
+    } catch (err) { toast(friendlyError(err)); }
+  });
+  $('wish-save').addEventListener('click', saveWish);
+
+  /* ---------------- 经期记录 ---------------- */
+  let periodFlow = 'medium';
+  let periodMood = '';
+  let periodSymptoms = [];
+  let cycleCache = [];
+
+  function resetPeriodForm() {
+    periodFlow = 'medium';
+    periodMood = '';
+    periodSymptoms = [];
+    const t = new Date();
+    $('period-start').value = t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate());
+    $('period-end').value = '';
+    $('period-note').value = '';
+    Array.from($('flow-chips').children).forEach((c) => c.classList.toggle('on', c.dataset.flow === 'medium'));
+    Array.from($('mood-chips').children).forEach((c) => c.classList.remove('on'));
+    Array.from($('symptom-chips').children).forEach((c) => c.classList.remove('on'));
+    setMsg('period-msg', '');
+  }
+
+  async function loadCycles() {
+    const { data, error } = await client.from('cycles')
+      .select('id, start_date, end_date, flow, mood, symptoms, note')
+      .order('start_date', { ascending: false }).limit(36);
+    if (error) {
+      $('period-list').innerHTML = '<p class="empty">先执行 supabase/extras.sql 建经期表</p>';
+      return;
+    }
+    cycleCache = data || [];
+    renderPeriods();
+    renderPeriodSummary();
+  }
+
+  function renderPeriods() {
+    const box = $('period-list');
+    if (!cycleCache.length) { box.innerHTML = '<p class="empty">还没有记录。</p>'; return; }
+    box.innerHTML = cycleCache.map((c) => {
+      const span = c.end_date ? (dayNum(c.end_date) - dayNum(c.start_date) + 1) + ' 天' : '进行中';
+      const sym = (c.symptoms || []).map((x) => '<span class="pd-chip">' + esc(x) + '</span>').join('');
+      const meta = [ '量 ' + (FLOW_LABEL[c.flow] || '中'), c.mood ? '情绪 ' + c.mood : '', span ].filter(Boolean).join(' · ');
+      return '<div class="period-item">'
+        + '<div class="pi-head"><span>' + dateStr(dayNum(c.start_date) * 86400000) + (c.end_date ? ' – ' + dateStr(dayNum(c.end_date) * 86400000) : ' 开始') + '</span><span>' + span + '</span></div>'
+        + '<div class="pi-meta">' + meta + (c.note ? '<br>' + esc(c.note) : '') + (sym ? '<br>' + sym : '') + '</div>'
+        + '</div>';
+    }).join('');
+  }
+
+  function renderPeriodSummary() {
+    const daysBox = $('pc-days'), phaseBox = $('pc-phase');
+    if (!cycleCache.length) {
+      daysBox.innerHTML = '—<small>天</small>';
+      phaseBox.textContent = '记录一次就能开始算';
+      $('pc-next').textContent = '—';
+      $('pc-avg').textContent = '—';
+      $('pc-len').textContent = '—';
+      $('period-insight').innerHTML = '<p class="row-sub">至少记录 2 次，才能看周期是否稳定。</p>';
+      return;
+    }
+    const starts = cycleCache.map((c) => dayNum(c.start_date)).sort((a, b) => b - a);
+    const last = starts[0];
+    const dayNow = todayNum() - last + 1;
+    daysBox.innerHTML = Math.max(1, dayNow) + '<small>天</small>';
+
+    // 周期长度
+    const diffs = [];
+    for (let i = 0; i < starts.length - 1; i++) diffs.push(starts[i] - starts[i + 1]);
+    const avg = diffs.length ? Math.round(diffs.reduce((a, b) => a + b, 0) / diffs.length) : 28;
+    const std = diffs.length > 1
+      ? Math.sqrt(diffs.reduce((a, b) => a + (b - avg) * (b - avg), 0) / diffs.length)
+      : 0;
+
+    // 经期长度
+    const lens = cycleCache.filter((c) => c.end_date).map((c) => dayNum(c.end_date) - dayNum(c.start_date) + 1);
+    const avgLen = lens.length ? (lens.reduce((a, b) => a + b, 0) / lens.length).toFixed(1) : '—';
+
+    const nextDay = last + avg;
+    const left = nextDay - todayNum();
+    $('pc-next').textContent = dateStr(nextDay * 86400000).slice(5);
+    $('pc-avg').textContent = diffs.length ? avg + ' 天' : '—';
+    $('pc-len').textContent = avgLen === '—' ? '—' : avgLen + ' 天';
+
+    let phase;
+    if (dayNow <= 5) phase = '月经期 · 注意休息和保暖';
+    else if (dayNow <= 13) phase = '卵泡期 · 体力在回升';
+    else if (dayNow <= 16) phase = '排卵期 · 容易受孕';
+    else if (dayNow <= avg) phase = '黄体期 · 情绪可能波动';
+    else phase = '推迟 ' + (dayNow - avg) + ' 天';
+    phaseBox.textContent = phase;
+
+    const notes = [];
+    notes.push('已记录 ' + cycleCache.length + ' 次，平均周期 ' + (diffs.length ? avg + ' 天' : '数据不足') + '。');
+    if (diffs.length >= 2) {
+      const min = Math.min(...diffs), max = Math.max(...diffs);
+      notes.push('周期在 ' + min + '–' + max + ' 天之间波动，' + (std <= 5 ? '比较规律。' : '波动偏大（相差 ' + (max - min) + ' 天），先继续记录观察。'));
+    }
+    if (diffs.some((x) => x < 21) || diffs.some((x) => x > 35)) {
+      notes.push('有周期短于 21 天或长于 35 天的情况，建议去医院妇科查一下激素和超声。');
+    }
+    if (left < 0) notes.push('这次比预测晚了 ' + (-left) + ' 天，如果推迟超过 7 天可以先测一下。');
+    else notes.push('预计下次在 ' + dateStr(nextDay * 86400000) + '，还有 ' + left + ' 天。');
+    if (lens.length && (Math.min(...lens) < 2 || Math.max(...lens) > 8)) {
+      notes.push('经期长度有短于 2 天或超过 8 天的情况，也建议就医确认。');
+    }
+    $('period-insight').innerHTML = notes.map((t) => '<p class="row-sub">' + esc(t) + '</p>').join('');
+  }
+
+  $('go-period').addEventListener('click', async () => {
+    $('menu-sheet').hidden = true;
+    $('period-sheet').hidden = false;
+    $('period-form').hidden = true;
+    resetPeriodForm();
+    await loadCycles();
+  });
+  $('period-close').addEventListener('click', () => { $('period-sheet').hidden = true; });
+  $('period-toggle').addEventListener('click', () => {
+    const f = $('period-form');
+    f.hidden = !f.hidden;
+    if (!f.hidden) { resetPeriodForm(); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+
+  $('flow-chips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-flow]');
+    if (!b) return;
+    periodFlow = b.dataset.flow;
+    Array.from($('flow-chips').children).forEach((c) => c.classList.toggle('on', c === b));
+  });
+  $('mood-chips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mood]');
+    if (!b) return;
+    periodMood = periodMood === b.dataset.mood ? '' : b.dataset.mood;
+    Array.from($('mood-chips').children).forEach((c) => c.classList.toggle('on', c.dataset.mood === periodMood));
+  });
+  $('symptom-chips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-symptom]');
+    if (!b) return;
+    const v = b.dataset.symptom;
+    if (v === '无') {
+      periodSymptoms = periodSymptoms.includes('无') ? [] : ['无'];
+    } else {
+      periodSymptoms = periodSymptoms.filter((x) => x !== '无');
+      periodSymptoms = periodSymptoms.includes(v) ? periodSymptoms.filter((x) => x !== v) : periodSymptoms.concat([v]);
+    }
+    Array.from($('symptom-chips').children).forEach((c) => c.classList.toggle('on', periodSymptoms.includes(c.dataset.symptom)));
+  });
+
+  $('period-save').addEventListener('click', async () => {
+    const start = $('period-start').value;
+    const end = $('period-end').value || null;
+    if (!start) { setMsg('period-msg', '先选这次开始的日期'); return; }
+    if (end && end < start) { setMsg('period-msg', '结束日期不能早于开始日期'); return; }
+    $('period-save').disabled = true;
+    try {
+      const { error } = await client.from('cycles').insert({
+        owner: me.id, start_date: start, end_date: end,
+        flow: periodFlow, mood: periodMood, symptoms: periodSymptoms, note: $('period-note').value.trim()
+      });
+      if (error) throw error;
+      $('period-form').hidden = true;
+      toast('已记录');
+      await loadCycles();
+    } catch (err) {
+      setMsg('period-msg', friendlyError(err));
+    } finally {
+      $('period-save').disabled = false;
     }
   });
 

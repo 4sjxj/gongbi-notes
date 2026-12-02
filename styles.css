@@ -606,3 +606,53 @@ body { background: transparent; }
 .moment-detail img { width: 100%; border-radius: 14px; display: block; }
 .moment-detail h3 { margin: 12px 0 4px; font-size: 17px; }
 .moment-detail p { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* ---------- 心愿小纸条 ---------- */
+.wish-filters { margin: 10px 0 10px; }
+.wish-card {
+  background: rgba(255,255,255,.9); border-radius: 18px; padding: 14px 16px;
+  border: 1px solid rgba(255,255,255,.75);
+  position: relative; overflow: hidden;
+}
+.wish-card::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg,#ff5f8f,#ffc2d1);
+}
+.wish-card.done { opacity: .78; }
+.wish-card .w-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.wish-card .w-text { margin: 8px 0 0; font-size: 16px; line-height: 1.6; font-weight: 600; white-space: pre-wrap; }
+.wish-card .w-foot { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.wish-card .w-state { font-size: 13px; color: #ff3d78; font-weight: 600; }
+.wish-card.done .w-state { color: var(--muted); }
+.wish-check {
+  border: 0; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-family: inherit;
+  background: linear-gradient(135deg,#ff5f8f,#ff8fa3); color: #fff; font-weight: 600; cursor: pointer;
+}
+
+/* ---------- 经期记录 ---------- */
+.period-card {
+  border-radius: 24px; padding: 22px 18px 18px; text-align: center; color: #fff;
+  background: radial-gradient(120% 90% at 50% -10%, #d9c4ff 0%, #b79cf7 45%, #8f6ff0 100%);
+  box-shadow: 0 18px 40px rgba(143,111,240,.3);
+}
+.pc-label { margin: 0; font-size: 13px; letter-spacing: 2px; opacity: .9; }
+.pc-days { display: flex; align-items: baseline; justify-content: center; gap: 5px; margin: 8px 0 2px; }
+.pc-days { font-size: 56px; font-weight: 800; line-height: 1; }
+.pc-days small { font-size: 15px; font-weight: 600; opacity: .9; }
+.pc-phase { margin: 4px 0 0; font-size: 13px; opacity: .92; }
+.pc-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+.pc-row > div { background: rgba(255,255,255,.18); border-radius: 12px; padding: 9px 6px; }
+.pc-row span { display: block; font-size: 14px; font-weight: 700; }
+.pc-row small { display: block; font-size: 11px; opacity: .85; margin-top: 3px; }
+
+.period-item {
+  background: rgba(255,255,255,.9); border-radius: 16px; padding: 12px 14px;
+  border: 1px solid rgba(255,255,255,.75);
+}
+.period-item .pi-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; }
+.period-item .pi-meta { margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.pd-chip { font-size: 11px; background: #f0eaff; color: #6b4fd8; border-radius: 8px; padding: 2px 7px; margin-right: 4px; display: inline-block; }
+
+@media (max-width: 560px) {
+  .pc-days { font-size: 48px; }
+}

@@ -235,6 +235,16 @@
           <span class="menu-main"><span class="menu-title">恋爱记录</span><span class="menu-sub">照片、一句话、那天发生了什么</span></span>
           <span class="menu-arrow">›</span>
         </button>
+        <button class="menu-row" id="go-wish">
+          <span class="menu-emoji">✉</span>
+          <span class="menu-main"><span class="menu-title">心愿小纸条</span><span class="menu-sub">把想要的事写下来，递给对方</span></span>
+          <span class="menu-arrow">›</span>
+        </button>
+        <button class="menu-row" id="go-period">
+          <span class="menu-emoji">◐</span>
+          <span class="menu-main"><span class="menu-title">经期记录</span><span class="menu-sub">量、情绪、症状，算自己的周期</span></span>
+          <span class="menu-arrow">›</span>
+        </button>
         <button class="menu-row" id="go-music">
           <span class="menu-emoji">♪</span>
           <span class="menu-main"><span class="menu-title">我们的歌单</span><span class="menu-sub">换歌、导入手机里的歌</span></span>
@@ -308,6 +318,106 @@
       </div>
 
       <div id="moments-grid" class="moments-grid"><p class="empty">还没有记录，点右上角「记一笔」。</p></div>
+    </div>
+  </section>
+
+  <!-- 心愿小纸条 -->
+  <section id="wish-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="wish-close">返回</button>
+      <span class="sheet-title">心愿小纸条</span>
+      <button class="link strong" id="wish-toggle">写一张</button>
+    </div>
+    <div class="sheet-body">
+      <div id="wish-form" class="card form compact" hidden>
+        <div class="row-title">想递给谁</div>
+        <div id="wish-targets" class="chips"></div>
+        <label class="field">
+          <span>心愿</span>
+          <textarea id="wish-text" rows="3" maxlength="120" placeholder="比如：想和你去一次海边看日出"></textarea>
+        </label>
+        <button class="btn primary block" id="wish-save">把纸条递出去</button>
+        <p class="msg" id="wish-msg"></p>
+      </div>
+
+      <div class="chips wish-filters" id="wish-filters">
+        <button class="chip on" data-filter="all">全部</button>
+        <button class="chip" data-filter="mine">我写的</button>
+        <button class="chip" data-filter="toMe">给我的</button>
+        <button class="chip" data-filter="open">还没实现</button>
+      </div>
+
+      <div id="wish-list" class="list"><p class="empty">还没有纸条，点右上角「写一张」。</p></div>
+    </div>
+  </section>
+
+  <!-- 经期记录 -->
+  <section id="period-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="period-close">返回</button>
+      <span class="sheet-title">经期记录</span>
+      <button class="link strong" id="period-toggle">记一次</button>
+    </div>
+    <div class="sheet-body">
+      <div id="period-summary" class="period-card">
+        <p class="pc-label">今天是周期第</p>
+        <div class="pc-days" id="pc-days">—<small>天</small></div>
+        <p class="pc-phase" id="pc-phase">记录一次就能开始算</p>
+        <div class="pc-row">
+          <div><span id="pc-next">—</span><small>预计下次</small></div>
+          <div><span id="pc-avg">—</span><small>平均周期</small></div>
+          <div><span id="pc-len">—</span><small>平均经期</small></div>
+        </div>
+      </div>
+
+      <div id="period-form" class="card form compact" hidden>
+        <label class="field">
+          <span>开始日期</span>
+          <input type="date" id="period-start" />
+        </label>
+        <label class="field">
+          <span>结束日期（还没完可以先空着）</span>
+          <input type="date" id="period-end" />
+        </label>
+        <div class="row-title">月经量</div>
+        <div class="chips" id="flow-chips">
+          <button class="chip" data-flow="light">少</button>
+          <button class="chip on" data-flow="medium">中</button>
+          <button class="chip" data-flow="heavy">多</button>
+        </div>
+        <div class="row-title">情绪</div>
+        <div class="chips" id="mood-chips">
+          <button class="chip" data-mood="平静">平静</button>
+          <button class="chip" data-mood="烦躁">烦躁</button>
+          <button class="chip" data-mood="低落">低落</button>
+          <button class="chip" data-mood="开心">开心</button>
+          <button class="chip" data-mood="疲惫">疲惫</button>
+        </div>
+        <div class="row-title">症状（可多选）</div>
+        <div class="chips" id="symptom-chips">
+          <button class="chip" data-symptom="腹痛">腹痛</button>
+          <button class="chip" data-symptom="腰酸">腰酸</button>
+          <button class="chip" data-symptom="乳房胀">乳房胀</button>
+          <button class="chip" data-symptom="头痛">头痛</button>
+          <button class="chip" data-symptom="长痘">长痘</button>
+          <button class="chip" data-symptom="失眠">失眠</button>
+          <button class="chip" data-symptom="恶心">恶心</button>
+          <button class="chip" data-symptom="无">无</button>
+        </div>
+        <label class="field">
+          <span>备注（可空）</span>
+          <input id="period-note" type="text" maxlength="60" placeholder="比如：第一天特别累" />
+        </label>
+        <button class="btn primary block" id="period-save">保存这次记录</button>
+        <p class="msg" id="period-msg"></p>
+      </div>
+
+      <h3 class="sub">规律判断</h3>
+      <div id="period-insight" class="card form compact"><p class="row-sub">至少记录 2 次，才能看周期是否稳定。</p></div>
+
+      <h3 class="sub">历史记录</h3>
+      <div id="period-list" class="list"><p class="empty">还没有记录。</p></div>
+      <p class="footnote">这里的数字只是根据你记录的日期做的自我观察参考，不构成医疗诊断。周期长期短于 21 天、长于 35 天，或疼痛、出血异常，建议去医院看妇科。</p>
     </div>
   </section>
 
