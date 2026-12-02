@@ -559,6 +559,54 @@
     return 'https://music.163.com/song/media/outer/url?id=' + id + '.mp3';
   }
 
+  /* 本地音乐：存进 IndexedDB，离线可播 */
+  const DB_NAME = 'wjxjh_music';
+  const localUrls = new Map();
+
+  function idbOpen() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore('files'); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function idbPut(key, blob) {
+    const db = await idbOpen();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').put(blob, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  async function idbGet(key) {
+    const db = await idbOpen();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('files', 'readonly');
+      const r = tx.objectStore('files').get(key);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  }
+  async function idbDel(key) {
+    const db = await idbOpen();
+    return new Promise((resolve) => {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').delete(key);
+      tx.oncomplete = () => resolve();
+    });
+  }
+  async function localUrl(t) {
+    if (!t.local) return musicSrc(t.id);
+    if (localUrls.has(t.id)) return localUrls.get(t.id);
+    const blob = await idbGet(t.id);
+    if (!blob) throw new Error('missing local file');
+    const url = URL.createObjectURL(blob);
+    localUrls.set(t.id, url);
+    return url;
+  }
+
   function paintMusic() {
     const t = tracks[trackIndex];
     const audio = $('m-audio');
@@ -589,15 +637,23 @@
     $('player-sheet').hidden = false;
   }
 
-  function playTrack(i, autoplay) {
+  async function playTrack(i, autoplay) {
     if (!tracks.length) return;
     trackIndex = (i + tracks.length) % tracks.length;
     const t = tracks[trackIndex];
     const audio = $('m-audio');
+    let src = '';
+    try { src = await localUrl(t); } catch (e) {
+      toast('这首歌的本地文件找不到了，重新添加一次');
+      return;
+    }
     audio.loop = (t.id === 'bgm');
-    audio.src = musicSrc(t.id);
+    audio.src = src;
     if (autoplay !== false) {
-      audio.play().catch(() => { if (t.id !== 'bgm') toast('网易云的歌连不上网络，先放内置音乐'); });
+      audio.play().catch(() => {
+        if (t.local) toast('本地音乐加载失败，换个格式试试');
+        else if (t.id !== 'bgm') toast('网易云的歌要联网才能播，先听内置音乐');
+      });
     }
     paintMusic();
     renderPlaylist();
@@ -657,6 +713,8 @@
     if (del) {
       const i = Number(del.dataset.del);
       if (tracks[i] && tracks[i].id === 'bgm') { toast('内置音乐不能移除'); return; }
+      const gone = tracks[i];
+      if (gone && gone.local) idbDel(gone.id);
       tracks.splice(i, 1); saveTracks();
       if (trackIndex >= tracks.length) trackIndex = 0;
       renderPlaylist(); paintMusic();
@@ -671,6 +729,35 @@
     if (!id) { setMsg('music-msg', '没认出歌曲 ID，请粘贴网易云歌曲页链接'); return; }
     addTrack(id);
     $('music-link').value = '';
+  });
+
+  $('music-add-local').addEventListener('click', () => $('music-files').click());
+  $('music-files').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    setMsg('music-msg', '正在保存，文件大一点要等几秒…');
+    let added = 0;
+    for (const f of files) {
+      const key = 'local:' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+      try {
+        await idbPut(key, f);
+      } catch (err) {
+        setMsg('music-msg', '保存失败，可能是浏览器空间不够');
+        continue;
+      }
+      tracks.push({
+        id: key,
+        local: true,
+        name: f.name.replace(/\.(mp3|m4a|wav|flac|ogg|aac)$/i, ''),
+        artist: '本地音乐 · ' + Math.round(f.size / 1048576 * 10) / 10 + 'MB'
+      });
+      added++;
+    }
+    saveTracks();
+    renderPlaylist();
+    setMsg('music-msg', added ? ('已加入 ' + added + ' 首本地音乐，离线也能播') : '没有加入任何文件');
+    e.target.value = '';
+    if (added) playTrack(tracks.length - added, true);
   });
 
   /* 你分享的网易云歌单「我喜欢的音乐」 */
