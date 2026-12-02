@@ -165,6 +165,18 @@
     askConsent();
     await Promise.all([loadNotes(), loadFriends()]);
     startPingWatch();
+    startBackgroundPush();
+    if (!pushAuthBound) {
+      pushAuthBound = true;
+      try {
+        client.auth.onAuthStateChange(function (event, session) {
+          if (session && window.WjPush && WjPush.start) {
+            const cfg = window.APP_CONFIG || {};
+            try { WjPush.start(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, session.access_token, session.refresh_token || '', session.user.id); } catch (e) {}
+          }
+        });
+      } catch (e) {}
+    }
   }
 
   async function ensureProfile(user, signupUsername) {
@@ -818,6 +830,20 @@
     try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
   }
 
+  let pushAuthBound = false;
+
+  /** 把会话交给安卓后台服务，App 退到后台或没打开也能收到通知 */
+  async function startBackgroundPush() {
+    try {
+      if (!window.WjPush || !WjPush.start) return;
+      const cfg = window.APP_CONFIG || {};
+      const res = await client.auth.getSession();
+      const sess = res && res.data && res.data.session;
+      if (!sess) return;
+      WjPush.start(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, sess.access_token, sess.refresh_token || '', sess.user.id);
+    } catch (e) {}
+  }
+
   function startPingWatch() {
     stopPingWatch();
     checkUnread();
@@ -1381,6 +1407,7 @@
   /* ---------------- 退出 ---------------- */
   $('logout').addEventListener('click', async () => {
     stopPingWatch();
+    try { if (window.WjPush && WjPush.stop) WjPush.stop(); } catch (e) {}
     await client.auth.signOut();
     if (loc.watchId !== null && geoSupported()) navigator.geolocation.clearWatch(loc.watchId);
     loc.watchId = null;
