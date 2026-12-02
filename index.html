@@ -559,6 +559,36 @@
     </div>
   </section>
 
+  <!-- 正在播放 -->
+  <section id="np-sheet" class="np" hidden>
+    <div class="np-bg" id="np-bg"></div>
+    <div class="np-veil"></div>
+    <div class="np-top">
+      <button class="np-btn" id="np-close">⌄</button>
+      <span class="np-top-title">正在播放</span>
+      <button class="np-btn" id="np-lyric-btn">词</button>
+    </div>
+    <div class="np-main">
+      <div class="np-cover" id="np-cover"><span class="np-initial" id="np-initial">♪</span></div>
+      <div class="np-title" id="np-title">我们的歌</div>
+      <div class="np-artist" id="np-artist">属于我们的空间</div>
+      <div class="np-progress">
+        <input id="np-range" type="range" min="0" max="1000" value="0" />
+        <div class="np-time"><span id="np-cur">0:00</span><span id="np-dur">0:00</span></div>
+      </div>
+      <div class="np-controls">
+        <button class="np-ctrl" id="np-prev">⏮</button>
+        <button class="np-ctrl big" id="np-play">▶</button>
+        <button class="np-ctrl" id="np-next">⏭</button>
+      </div>
+      <div class="np-hint">向右滑，看歌词</div>
+    </div>
+    <div class="np-lyric" id="np-lyric">
+      <div class="np-lyric-head"><span>歌词</span><button class="np-lrc-act" id="np-lrc-ai">AI 匹配</button></div>
+      <div class="np-lines" id="np-lines"><p class="np-empty">向右滑过一次，这里会出现歌词。</p></div>
+    </div>
+  </section>
+
   <!-- 音乐条 -->
   <div id="music-bar" class="music-bar">
     <div class="m-disc" id="m-disc">♪</div>

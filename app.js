@@ -342,7 +342,7 @@
 
   /* 物理返回键 / 手势返回：先关最上层的页面，再退出 */
   window.__appBack = function () {
-    const order = ['consent', 'player-sheet', 'music-sheet', 'ai-sheet', 'wish-sheet', 'period-sheet', 'loveclock-sheet', 'moments-sheet', 'menu-sheet', 'editor-view', 'reader-view'];
+    const order = ['consent', 'np-sheet', 'player-sheet', 'music-sheet', 'ai-sheet', 'wish-sheet', 'period-sheet', 'loveclock-sheet', 'moments-sheet', 'menu-sheet', 'editor-view', 'reader-view'];
     for (let i = 0; i < order.length; i++) {
       const el = $(order[i]);
       if (el && !el.hidden) {
@@ -1871,6 +1871,29 @@
 
   /* ---------------- 网易云音乐 ---------------- */
   const MUSIC_KEY = 'wjxjh_music_v1';
+  const IS_NATIVE = location.origin === 'https://wjxjh.app';
+  const BUNDLED_TRACKS = [
+    { id: 'm01', name: '珊瑚海', artist: '周杰伦 / Lara梁心颐', src: 'music/01.m4a', bundled: true },
+    { id: 'm02', name: '不该', artist: '周杰伦 / 张惠妹', src: 'music/02.m4a', bundled: true },
+    { id: 'm03', name: '不能说的秘密', artist: '周杰伦', src: 'music/03.m4a', bundled: true },
+    { id: 'm04', name: '东风破', artist: '周杰伦', src: 'music/04.m4a', bundled: true },
+    { id: 'm05', name: '你听得到', artist: '周杰伦', src: 'music/05.m4a', bundled: true },
+    { id: 'm06', name: '借口', artist: '周杰伦', src: 'music/06.m4a', bundled: true },
+    { id: 'm07', name: '发如雪', artist: '周杰伦', src: 'music/07.m4a', bundled: true },
+    { id: 'm08', name: '哪里都是你', artist: '周杰伦', src: 'music/08.m4a', bundled: true },
+    { id: 'm09', name: '回到过去', artist: '周杰伦', src: 'music/09.m4a', bundled: true },
+    { id: 'm10', name: '开不了口', artist: '周杰伦', src: 'music/10.m4a', bundled: true },
+    { id: 'm11', name: '暗号', artist: '周杰伦', src: 'music/11.m4a', bundled: true },
+    { id: 'm12', name: '最伟大的作品', artist: '周杰伦', src: 'music/12.m4a', bundled: true },
+    { id: 'm13', name: '最长的电影', artist: '周杰伦', src: 'music/13.m4a', bundled: true },
+    { id: 'm14', name: '烟花易冷', artist: '周杰伦', src: 'music/14.m4a', bundled: true },
+    { id: 'm15', name: '等你下课', artist: '周杰伦', src: 'music/15.m4a', bundled: true },
+    { id: 'm16', name: '红尘客栈', artist: '周杰伦', src: 'music/16.m4a', bundled: true },
+    { id: 'm17', name: '蒲公英的约定', artist: '周杰伦', src: 'music/17.m4a', bundled: true },
+    { id: 'm18', name: '说了再见', artist: '周杰伦', src: 'music/18.m4a', bundled: true },
+    { id: 'm19', name: '说好不哭', artist: '周杰伦', src: 'music/19.m4a', bundled: true },
+    { id: 'm20', name: '轨迹', artist: '周杰伦', src: 'music/20.m4a', bundled: true }
+  ];
   const DEFAULT_TRACKS = [
     { id: 'bgm', name: '岁月神偷', artist: '金玟岐 · 循环播放' },
     { id: 1330348068, name: '起风了', artist: '冯沁苑（买辣椒也用券）' },
@@ -1886,10 +1909,16 @@
       const saved = JSON.parse(localStorage.getItem(MUSIC_KEY) || '[]');
       if (saved && saved.length) list = saved;
     } catch (e) {}
-    list = list || DEFAULT_TRACKS.slice();
+    list = list || [];
     const bgm = list.find((t) => t.id === 'bgm');
     if (!bgm) list.unshift(DEFAULT_TRACKS[0]);
     else { bgm.name = DEFAULT_TRACKS[0].name; bgm.artist = DEFAULT_TRACKS[0].artist; }
+    if (IS_NATIVE) {
+      const have = {};
+      list.forEach((t) => { have[t.id] = true; });
+      const add = BUNDLED_TRACKS.filter((t) => !have[t.id]);
+      list = list.concat(add);
+    }
     return list;
   })();
   let trackIndex = 0;
@@ -1899,6 +1928,8 @@
   }
   function musicSrc(id) {
     if (id === 'bgm') return window.BGM_DATA || '';
+    const b = BUNDLED_TRACKS.filter((t) => t.id === id)[0];
+    if (b) return b.src;
     return 'https://music.163.com/song/media/outer/url?id=' + id + '.mp3';
   }
 
@@ -1941,6 +1972,7 @@
     });
   }
   async function localUrl(t) {
+    if (t.bundled) return t.src;
     if (!t.local) return musicSrc(t.id);
     if (localUrls.has(t.id)) return localUrls.get(t.id);
     const blob = await idbGet(t.id);
@@ -1957,6 +1989,7 @@
     $('m-artist').textContent = t ? (t.artist || '网易云音乐') : '属于我们的空间';
     $('m-play').textContent = (!audio.paused && t) ? '⏸' : '▶';
     $('m-disc').classList.toggle('spin', !audio.paused && !!t);
+    if (!$('np-sheet').hidden) paintNp();
   }
 
   function renderPlaylist() {
@@ -1966,19 +1999,163 @@
       <div class="row music-row${i === trackIndex ? ' playing' : ''}" data-i="${i}">
         <div class="music-meta">
           <div class="row-title">${i + 1}. ${t.name}</div>
-          <div class="row-sub">${t.artist || '网易云音乐'} · ID ${t.id}</div>
+          <div class="row-sub">${t.artist || '网易云音乐'}${t.bundled ? ' · 已内置' : ' · ID ' + t.id}</div>
         </div>
         <button class="btn small ghost" data-del="${i}">移除</button>
       </div>`).join('');
   }
 
+  /* ---------- 全屏播放器 ---------- */
+  let npTrack = null;
+  let npLines = [];
+  let npColors = ['#ff9db1', '#c9a7e8', '#9fc2f0', '#f6c7a4', '#b9dcc4'];
+  let swipeX = null;
+
+  function hashCode(str) {
+    let h = 0;
+    for (let i = 0; i < String(str).length; i++) h = (h * 31 + str.charCodeAt(i)) % 9973;
+    return h;
+  }
+
+  function npTime(sec) {
+    if (!sec || !isFinite(sec)) return '0:00';
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
   function openPlayer(t) {
     if (!t) { toast('先加一首歌'); return; }
-    $('player-title').textContent = t.name;
-    $('player-open').href = 'https://music.163.com/song?id=' + t.id;
-    $('m-frame').src = 'https://music.163.com/outchain/player?type=2&id=' + t.id + '&auto=0&height=90';
-    $('player-sheet').hidden = false;
+    npTrack = t;
+    const h = hashCode(t.id + t.name);
+    const c1 = npColors[h % npColors.length];
+    const c2 = npColors[(h + 2) % npColors.length];
+    const grad = 'linear-gradient(135deg,' + c1 + ',' + c2 + ')';
+    $('np-cover').style.background = grad;
+    $('np-bg').style.background = grad;
+    $('np-initial').textContent = (t.name || '♪').slice(0, 1);
+    $('np-title').textContent = t.name;
+    $('np-artist').textContent = t.artist || '我们的歌';
+    $('np-lyric').classList.remove('on');
+    $('np-sheet').hidden = false;
+    npRefreshLyrics(t);
   }
+
+  function closeNp() {
+    $('np-sheet').hidden = true;
+    $('np-lyric').classList.remove('on');
+  }
+
+  function trackPlaying() {
+    return !$('m-audio').paused;
+  }
+
+  function paintNp() {
+    const audio = $('m-audio');
+    $('np-play').textContent = audio.paused ? '▶' : '❚❚';
+    const dur = audio.duration || 0;
+    $('np-dur').textContent = npTime(dur);
+    $('np-cur').textContent = npTime(audio.currentTime);
+    if (dur) $('np-range').value = String(Math.round(audio.currentTime / dur * 1000));
+  }
+
+  function renderLyricLines(lines, dur) {
+    npLines = lines || [];
+    const box = $('np-lines');
+    if (!npLines.length) {
+      box.innerHTML = '<p class="np-empty">还没有歌词，点右上角「AI 匹配」让它试着生成一版。</p>';
+      return;
+    }
+    box.innerHTML = npLines.map((l, i) => '<div class="np-line" data-i="' + i + '">' + esc(l) + '</div>').join('');
+    box.scrollTop = 0;
+  }
+
+  function highlightLine() {
+    if (!npLines.length) return;
+    const audio = $('m-audio');
+    const dur = audio.duration || 0;
+    if (!dur) return;
+    const idx = Math.min(npLines.length - 1, Math.floor(audio.currentTime / dur * npLines.length));
+    const rows = $('np-lines').querySelectorAll('.np-line');
+    rows.forEach((r) => r.classList.toggle('on', Number(r.dataset.i) === idx));
+    const on = rows[idx];
+    if (on) {
+      const box = $('np-lines');
+      box.scrollTo({ top: on.offsetTop - box.clientHeight / 2 + 20, behavior: 'smooth' });
+    }
+  }
+
+  const LRC_KEY = (id) => 'wjxjh_lrc_' + id;
+
+  function npRefreshLyrics(t) {
+    const cached = localStorage.getItem(LRC_KEY(t.id));
+    if (cached) {
+      try {
+        const arr = JSON.parse(cached);
+        renderLyricLines(arr, 0);
+        return;
+      } catch (e) { /* ignore */ }
+    }
+    renderLyricLines([], 0);
+  }
+
+  async function aiMatchLyrics() {
+    if (!npTrack) return;
+    if (npTrack.id === 'bgm') { toast('这首歌自带旋律，不配歌词'); return; }
+    const btn = $('np-lrc-ai');
+    btn.textContent = '匹配中…';
+    btn.disabled = true;
+    try {
+      const res = await aiRequest([
+        { role: 'system', content: '你是歌词整理助手。只输出歌词正文，一行一句，每行不超过20个字；不要时间轴、不要标题、不要解释、不要问答。' },
+        { role: 'user', content: '《' + npTrack.name + '》' + (npTrack.artist || '') + '，请给出这首歌的歌词。' }
+      ], 900);
+      const lines = String(res || '')
+        .replace(/\r/g, '')
+        .split('\n')
+        .map((x) => x.replace(/^\[\d{1,2}:\d{2}(\.\d+)?\]\s*/, '').trim())
+        .filter((x) => x && !/^[（(【\[]?(歌词|作词|作曲|编曲|制作|演唱)[：: ]/.test(x));
+      if (!lines.length) { toast('AI 没给出歌词，稍后再试'); return; }
+      localStorage.setItem(LRC_KEY(npTrack.id), JSON.stringify(lines));
+      renderLyricLines(lines, 0);
+      toast('已匹配 ' + lines.length + ' 行 · AI 生成，可能不准');
+    } catch (e) {
+      toast('AI 匹配失败：' + (e && e.message ? e.message : '网络不通'));
+    } finally {
+      btn.textContent = 'AI 匹配';
+      btn.disabled = false;
+    }
+  }
+
+  $('np-close').addEventListener('click', closeNp);
+  $('np-lyric-btn').addEventListener('click', () => $('np-lyric').classList.add('on'));
+  $('np-play').addEventListener('click', () => {
+    const audio = $('m-audio');
+    if (!audio.src) { playTrack(trackIndex, true); return; }
+    if (audio.paused) audio.play().catch(() => {});
+    else audio.pause();
+  });
+  $('np-prev').addEventListener('click', () => { playTrack(trackIndex - 1, true); });
+  $('np-next').addEventListener('click', () => { playTrack(trackIndex + 1, true); });
+  $('np-range').addEventListener('input', (e) => {
+    const audio = $('m-audio');
+    if (audio.duration) audio.currentTime = audio.duration * Number(e.target.value) / 1000;
+    paintNp();
+  });
+  $('np-lrc-ai').addEventListener('click', aiMatchLyrics);
+  $('np-lyric').addEventListener('touchstart', (e) => { swipeX = e.touches[0].clientX; }, { passive: true });
+  $('np-lyric').addEventListener('touchend', (e) => {
+    if (swipeX === null) return;
+    const dx = e.changedTouches[0].clientX - swipeX;
+    if (dx < -70) $('np-lyric').classList.remove('on');
+    swipeX = null;
+  });
+  $('np-sheet').addEventListener('touchstart', (e) => { swipeX = e.touches[0].clientX; }, { passive: true });
+  $('np-sheet').addEventListener('touchend', (e) => {
+    if (swipeX === null) return;
+    const dx = e.changedTouches[0].clientX - swipeX;
+    if (dx > 70) $('np-lyric').classList.add('on');
+    swipeX = null;
+  });
 
   let loopOn = localStorage.getItem('wjxjh_loop') !== '0';
 
@@ -2006,6 +2183,7 @@
     }
     paintMusic();
     renderPlaylist();
+    if (!$('np-sheet').hidden) openPlayer(t);
   }
 
   function parseSongId(text) {
@@ -2056,10 +2234,13 @@
   $('m-audio').addEventListener('ended', () => playTrack(trackIndex + 1, true));
   $('m-audio').addEventListener('play', paintMusic);
   $('m-audio').addEventListener('pause', paintMusic);
+  $('m-audio').addEventListener('timeupdate', () => { paintNp(); highlightLine(); });
+  $('m-audio').addEventListener('loadedmetadata', paintNp);
   $('m-audio').addEventListener('error', () => {
     if (!$('m-audio').src) { paintMusic(); return; }
     const t = tracks[trackIndex];
     if (t && t.id === 'bgm') { toast('内置音乐加载失败，刷新一下试试'); paintMusic(); return; }
+    if (t && t.bundled) { toast('这首歌的音频没加载上，换一首试试'); paintMusic(); return; }
     toast('这首要联网才能播，已切到内置音乐');
     playTrack(0, true);
   });
@@ -2069,6 +2250,7 @@
     if (del) {
       const i = Number(del.dataset.del);
       if (tracks[i] && tracks[i].id === 'bgm') { toast('内置音乐不能移除'); return; }
+      if (tracks[i] && tracks[i].bundled) { toast('内置歌曲不能移除'); return; }
       const gone = tracks[i];
       if (gone && gone.local) idbDel(gone.id);
       tracks.splice(i, 1); saveTracks();
@@ -2077,7 +2259,11 @@
       return;
     }
     const row = e.target.closest('.music-row');
-    if (row) playTrack(Number(row.dataset.i), true);
+    if (row) {
+      const i = Number(row.dataset.i);
+      playTrack(i, true);
+      setTimeout(() => openPlayer(tracks[i]), 120);
+    }
   });
   $('music-form').addEventListener('submit', (e) => {
     e.preventDefault();
