@@ -55,6 +55,7 @@
         <button class="tab active" data-tab="notes">我的笔记</button>
         <button class="tab" data-tab="feed">好友动态</button>
         <button class="tab" data-tab="friends">好友</button>
+        <button class="tab" data-tab="where">位置</button>
       </nav>
     </header>
 
@@ -94,6 +95,30 @@
 
       <h3 class="sub">我的好友</h3>
       <div id="friends-list" class="list"><p class="empty">还没有好友。</p></div>
+    </section>
+
+    <!-- 位置 -->
+    <section class="panel" id="where-panel">
+      <div class="panel-head">
+        <h2>我们的位置</h2>
+        <button class="btn small ghost" id="loc-refresh">刷新</button>
+      </div>
+
+      <div class="card form compact">
+        <div class="loc-switch-row">
+          <div>
+            <div class="row-title">共享我的位置</div>
+            <div class="row-sub">关掉后立刻停止，对方看不到</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="loc-share" /><span class="slider"></span></label>
+        </div>
+        <p class="msg" id="loc-msg"></p>
+      </div>
+
+      <div id="loc-card" class="card loc-card">
+        <p class="empty">还在等对方共享位置…</p>
+      </div>
+      <p class="footnote">位置只保存在你们两个人的数据库里，只有彼此的账号能看到，随时可以在上面关掉共享。</p>
     </section>
   </section>
 
@@ -203,6 +228,17 @@
   <audio id="m-audio" preload="none"></audio>
 
   <footer class="site-foot">属于我们的空间</footer>
+
+  <!-- 定位授权 -->
+  <div id="consent" class="modal" hidden>
+    <div class="modal-card">
+      <h3>需要定位权限</h3>
+      <p>「我们的位置」会用你的位置显示彼此在哪。位置只存在你们两个人的数据库里，随时能在位置页关闭共享，关掉后就停止上报。</p>
+      <p class="row-sub">不同意也可以正常写笔记、看笔记，只是不能用位置共享。</p>
+      <button class="btn primary block" id="consent-ok">同意并开启</button>
+      <button class="link" id="consent-no">暂不同意</button>
+    </div>
+  </div>
 
   <div id="toast" class="toast" hidden></div>
 </div>

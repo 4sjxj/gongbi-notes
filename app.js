@@ -162,6 +162,7 @@
     $('me-name').textContent = profile ? profile.username : (user.email || '').split('@')[0];
 
     switchTab('notes');
+    askConsent();
     await Promise.all([loadNotes(), loadFriends()]);
   }
 
@@ -193,9 +194,10 @@
   function switchTab(tab) {
     state.tab = tab;
     Array.from($('tabs').children).forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-    ['notes', 'feed', 'friends'].forEach((t) => { $(t + '-panel').hidden = (t !== tab); });
+    ['notes', 'feed', 'friends', 'where'].forEach((t) => { $(t + '-panel').hidden = (t !== tab); });
     if (tab === 'feed') loadFeed();
     if (tab === 'friends') loadFriends();
+    if (tab === 'where') loadWhere();
   }
 
   $('tabs').addEventListener('click', (e) => {
@@ -519,6 +521,8 @@
   /* ---------------- 退出 ---------------- */
   $('logout').addEventListener('click', async () => {
     await client.auth.signOut();
+    if (loc.watchId !== null && geoSupported()) navigator.geolocation.clearWatch(loc.watchId);
+    loc.watchId = null;
     me = null; profile = null;
     state = { tab: 'notes', notes: [], editorId: null, readingNote: null, friends: [] };
     $('notes-list').innerHTML = '<p class="empty">还没有笔记，点“新建”写第一条。</p>';
@@ -817,6 +821,148 @@
       $('pl-frame').src = 'https://music.163.com/outchain/player?type=0&id=' + MY_PLAYLIST.id + '&auto=0&height=430';
     }
   }
+
+  /* ---------------- 位置共享 ---------------- */
+  const CONSENT_KEY = 'wjxjh_loc_consent';
+  const SHARE_KEY = 'wjxjh_loc_share';
+  const loc = { watchId: null, timer: null, mine: null };
+
+  function geoSupported() { return !!navigator.geolocation; }
+
+  function askConsent() {
+    if (localStorage.getItem(CONSENT_KEY) === '1') {
+      const on = localStorage.getItem(SHARE_KEY) !== '0';
+      $('loc-share').checked = on;
+      if (on) startShare();
+      return;
+    }
+    $('loc-share').checked = false;
+    $('consent').hidden = false;
+  }
+
+  function startShare() {
+    if (!geoSupported()) { setMsg('loc-msg', '这个设备没有定位能力'); return; }
+    if (loc.watchId !== null) return;
+    setMsg('loc-msg', '正在获取位置…');
+    loc.watchId = navigator.geolocation.watchPosition(onPos, onPosErr, {
+      enableHighAccuracy: true, maximumAge: 5000, timeout: 20000
+    });
+  }
+
+  function stopShare() {
+    if (loc.watchId !== null && geoSupported()) navigator.geolocation.clearWatch(loc.watchId);
+    loc.watchId = null;
+    setMsg('loc-msg', '已停止共享，对方看不到你的位置');
+  }
+
+  function onPosErr(err) {
+    const map = {
+      1: '你拒绝了定位权限，去手机设置里打开「位置」权限',
+      2: '暂时定位不到，走到室外或打开 GPS 试一下',
+      3: '定位超时，稍等一下'
+    };
+    setMsg('loc-msg', map[err.code] || ('定位失败：' + err.message));
+  }
+
+  function onPos(pos) {
+    loc.mine = {
+      lat: pos.coords.latitude,
+      lng: pos.coords.longitude,
+      acc: pos.coords.accuracy,
+      t: Date.now()
+    };
+    setMsg('loc-msg', '定位精度约 ' + Math.round(loc.mine.acc) + ' 米');
+    pushLocation();
+  }
+
+  async function pushLocation() {
+    if (!client || !me || !loc.mine) return;
+    const { error } = await client.from('locations').upsert({
+      user_id: me.id,
+      lat: loc.mine.lat,
+      lng: loc.mine.lng,
+      accuracy: loc.mine.acc,
+      updated_at: new Date(loc.mine.t).toISOString()
+    });
+    if (error) {
+      setMsg('loc-msg', /does not exist|relation/i.test(error.message)
+        ? '数据库还没有 locations 表，先把建表语句跑一遍'
+        : friendlyError(error));
+    }
+  }
+
+  function haversine(a, b) {
+    const R = 6371000, rad = (d) => d * Math.PI / 180;
+    const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  function agoText(iso) {
+    const ms = Date.now() - new Date(iso).getTime();
+    if (!isFinite(ms) || ms < 0) return '刚刚';
+    if (ms < 60000) return '刚刚';
+    if (ms < 3600000) return Math.round(ms / 60000) + ' 分钟前';
+    if (ms < 86400000) return Math.round(ms / 3600000) + ' 小时前';
+    return Math.round(ms / 86400000) + ' 天前';
+  }
+
+  function mapLink(lat, lng, name) {
+    return 'https://uri.amap.com/marker?position=' + lng + ',' + lat + '&name=' + encodeURIComponent(name);
+  }
+
+  async function loadWhere() {
+    if (!client || !me) return;
+    if (!geoSupported()) setMsg('loc-msg', '这个设备没有定位能力');
+    const box = $('loc-card');
+    const { data, error } = await client.from('locations').select('user_id,lat,lng,accuracy,updated_at');
+    if (error) {
+      box.innerHTML = '<p class="empty">读取位置失败：' + esc(error.message) + '</p>';
+      return;
+    }
+    const others = (data || []).filter((r) => r.user_id !== me.id);
+    if (!others.length) {
+      box.innerHTML = '<p class="empty">还没收到对方的位置。让对方在「位置」页打开共享开关。</p>';
+      return;
+    }
+    const ids = others.map((r) => r.user_id);
+    const names = await namesFor(ids);
+    box.innerHTML = others.map((r) => {
+      const name = names[r.user_id] || 'TA';
+      const dist = loc.mine ? Math.round(haversine(loc.mine, r) / 100) / 10 + ' 公里' : '';
+      return `
+        <div class="loc-item">
+          <div class="loc-name">${esc(name)} 的位置</div>
+          <div class="loc-dist">${dist}</div>
+          <div class="loc-meta">精度约 ${Math.round(r.accuracy || 0)} 米 · ${agoText(r.updated_at)}更新</div>
+          <a class="btn small ghost" href="${mapLink(r.lat, r.lng, name)}" target="_blank" rel="noopener">在地图上打开</a>
+        </div>`;
+    }).join('');
+  }
+
+  $('loc-share').addEventListener('change', (e) => {
+    const on = e.target.checked;
+    localStorage.setItem(SHARE_KEY, on ? '1' : '0');
+    if (on) {
+      if (localStorage.getItem(CONSENT_KEY) !== '1') { $('loc-share').checked = false; $('consent').hidden = false; return; }
+      startShare();
+    } else stopShare();
+  });
+  $('consent-ok').addEventListener('click', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(SHARE_KEY, '1');
+    $('consent').hidden = true;
+    $('loc-share').checked = true;
+    startShare();
+  });
+  $('consent-no').addEventListener('click', () => {
+    localStorage.setItem(CONSENT_KEY, '0');
+    localStorage.setItem(SHARE_KEY, '0');
+    $('consent').hidden = true;
+    $('loc-share').checked = false;
+    setMsg('loc-msg', '暂不共享位置，随时可以在「位置」页打开');
+  });
+  $('loc-refresh').addEventListener('click', () => { loadWhere(); pushLocation(); });
 
   boot();
  })();
