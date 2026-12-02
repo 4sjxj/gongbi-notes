@@ -324,6 +324,21 @@
     $('reader-view').hidden = true;
   }
 
+  /* 物理返回键 / 手势返回：先关最上层的页面，再退出 */
+  window.__appBack = function () {
+    const order = ['consent', 'player-sheet', 'music-sheet', 'editor-view', 'reader-view'];
+    for (let i = 0; i < order.length; i++) {
+      const el = $(order[i]);
+      if (el && !el.hidden) {
+        if (order[i] === 'consent') { $('consent').hidden = true; return 'handled'; }
+        if (order[i] === 'editor-view' || order[i] === 'reader-view') { closeSheets(); return 'handled'; }
+        el.hidden = true;
+        return 'handled';
+      }
+    }
+    return 'exit';
+  };
+
   function showEditorImage(url) {
     if (url) { $('editor-image-el').src = url; $('editor-image-preview').hidden = false; }
     else { $('editor-image-el').removeAttribute('src'); $('editor-image-preview').hidden = true; }
@@ -358,12 +373,13 @@
 
   $('editor-close').addEventListener('click', closeSheets);
 
-  $('editor-save').addEventListener('click', async () => {
+  async function saveNote() {
     const title = $('note-title').value.trim();
     const content = $('note-body').value;
     if (!title && !content.trim()) { toast('空笔记不用保存'); return; }
 
     $('editor-save').disabled = true;
+    $('editor-save-2').disabled = true;
     try {
       const now = new Date().toISOString();
       let imagePath = state.currentImage || null;
@@ -390,8 +406,12 @@
       toast(friendlyError(err));
     } finally {
       $('editor-save').disabled = false;
+      $('editor-save-2').disabled = false;
     }
-  });
+  }
+
+  $('editor-save').addEventListener('click', saveNote);
+  $('editor-save-2').addEventListener('click', saveNote);
 
   $('editor-delete').addEventListener('click', async () => {
     if (!state.editorId) return;

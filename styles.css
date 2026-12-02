@@ -230,7 +230,7 @@ html, body {
   padding: 30px 0 96px;
 }
 
-.shell { padding-bottom: 24px; }
+.shell { padding-bottom: 104px; }
 
 /* 音乐条 */
 .music-bar {
@@ -383,3 +383,91 @@ body { background: transparent; }
   backdrop-filter: blur(14px);
 }
 .music-bar { background: rgba(255,255,255,.80); }
+
+/* ---------- 手机端适配 & 整体和谐 ---------- */
+.sheet {
+  z-index: 70;
+  background: linear-gradient(180deg, #fffaf9 0%, #fdf3f4 38%, #f8f2ed 100%);
+}
+.sheet-head {
+  padding: calc(env(safe-area-inset-top) + 8px) 14px 8px;
+  background: rgba(255,255,255,.72);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(0,0,0,.06);
+}
+.sheet-head .sheet-title { flex: 1; text-align: center; font-size: 14px; }
+.sheet-head .link { min-height: 38px; display: inline-flex; align-items: center; }
+.sheet-head .link.strong {
+  background: linear-gradient(135deg, #ff5f8f, #ff8fa3);
+  color: #fff; font-weight: 600;
+  padding: 8px 16px; border-radius: 999px; font-size: 15px;
+}
+.sheet-head .link.strong:active { opacity: .86; }
+.sheet-head .link.strong:disabled { opacity: .5; }
+
+.modal { z-index: 85; }
+.toast { z-index: 95; }
+
+/* 编辑器底部的保存按钮 */
+#editor-save-2 { margin-top: 6px; }
+.note-body { resize: none; }
+
+@media (max-width: 560px) {
+  .shell { max-width: 100%; padding: 0 14px 108px; }
+
+  .topbar {
+    padding: calc(env(safe-area-inset-top) + 10px) 0 8px;
+    background: rgba(255,255,255,.55);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .topbar-row { align-items: center; }
+  .me-name { font-size: 19px; }
+  .hi { font-size: 11px; }
+  .tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 4px; margin-top: 10px; padding: 4px;
+    background: rgba(255,255,255,.62);
+    border: 1px solid rgba(255,255,255,.8);
+    border-radius: 14px;
+  }
+  .tab { padding: 9px 0; font-size: 13px; border-radius: 11px; background: transparent; }
+  .tab.active {
+    background: linear-gradient(135deg, #ff5f8f, #ff8fa3);
+    box-shadow: 0 4px 12px rgba(255,95,143,.25);
+  }
+
+  .panel-head h2 { font-size: 16px; }
+  .note-card, .post, .card { border-radius: 16px; }
+  .post { padding: 12px 14px; }
+  .note-card { padding: 12px 14px; }
+
+  .sheet-body { padding: 12px 14px calc(env(safe-area-inset-bottom) + 22px); }
+  .note-title { font-size: 20px; padding: 2px 0 10px; }
+  .note-body { min-height: 30vh; font-size: 16px; line-height: 1.68; }
+  .reader-title { font-size: 20px; }
+
+  .link { font-size: 15px; padding: 8px 8px; }
+  .btn { min-height: 44px; }
+  .btn.small { min-height: 34px; padding: 6px 12px; }
+  .act { padding: 8px 0; min-height: 36px; }
+  .post-foot { gap: 26px; }
+
+  .music-bar {
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
+    width: calc(100% - 18px);
+    padding: 8px 10px;
+  }
+  .site-foot { padding: 26px 0 calc(env(safe-area-inset-bottom) + 104px); }
+  .auth-head { padding: calc(env(safe-area-inset-top) + 34px) 4px 18px; }
+  .auth-head h1 { font-size: 30px; }
+}
+
+@media (max-width: 380px) {
+  .tab { font-size: 12px; }
+  .m-btn { flex: 0 0 32px; width: 32px; height: 32px; }
+}
+
+/* hidden 属性必须压过 display:grid/flex */
+[hidden] { display: none !important; }
