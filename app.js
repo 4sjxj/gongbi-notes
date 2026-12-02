@@ -637,6 +637,12 @@
     $('player-sheet').hidden = false;
   }
 
+  let loopOn = localStorage.getItem('wjxjh_loop') === '1';
+
+  function paintLoop() {
+    $('loop-toggle').textContent = '循环：' + (loopOn ? '开' : '关');
+  }
+
   async function playTrack(i, autoplay) {
     if (!tracks.length) return;
     trackIndex = (i + tracks.length) % tracks.length;
@@ -647,7 +653,7 @@
       toast('这首歌的本地文件找不到了，重新添加一次');
       return;
     }
-    audio.loop = (t.id === 'bgm');
+    audio.loop = (t.id === 'bgm') || loopOn;
     audio.src = src;
     if (autoplay !== false) {
       audio.play().catch(() => {
@@ -692,7 +698,14 @@
     setTimeout(paintMusic, 60);
   });
   $('m-next').addEventListener('click', () => playTrack(trackIndex + 1, true));
-  $('m-open').addEventListener('click', () => { renderPlaylist(); renderMinePlaylist(); $('music-sheet').hidden = false; });
+  $('m-open').addEventListener('click', () => { renderPlaylist(); renderMinePlaylist(); paintLoop(); $('music-sheet').hidden = false; });
+  $('loop-toggle').addEventListener('click', () => {
+    loopOn = !loopOn;
+    localStorage.setItem('wjxjh_loop', loopOn ? '1' : '0');
+    $('m-audio').loop = loopOn || (tracks[trackIndex] && tracks[trackIndex].id === 'bgm');
+    paintLoop();
+    toast(loopOn ? '单曲循环已开启' : '单曲循环已关闭');
+  });
   $('music-bar').addEventListener('click', (e) => {
     if (e.target.closest('.m-text') || e.target.closest('.m-disc')) openPlayer(tracks[trackIndex]);
   });
