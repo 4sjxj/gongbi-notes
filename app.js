@@ -1,0 +1,532 @@
+/* 共笔 · 前端逻辑（Supabase Auth + Postgres + RLS） */
+(function () {
+  'use strict';
+
+  const cfg = window.APP_CONFIG || {};
+  const $ = (id) => document.getElementById(id);
+
+  let client = null;
+  let me = null;          // { id, email }
+  let profile = null;     // { id, username }
+  let state = {
+    tab: 'notes',
+    notes: [],
+    editorId: null,
+    readingNote: null,
+    friends: [],          // [{ id, username }]
+  };
+
+  /* ---------------- 通用 ---------------- */
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  let toastTimer = null;
+  function toast(text) {
+    const el = $('toast');
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const diff = (Date.now() - d.getTime()) / 1000;
+    if (diff < 60) return '刚刚';
+    if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
+    if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前';
+    if (diff < 86400 * 7) return Math.floor(diff / 86400) + ' 天前';
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function setMsg(id, text) { const el = $(id); if (el) el.textContent = text || ''; }
+
+  function friendlyError(err) {
+    const m = (err && (err.message || err.error_description)) || '未知错误';
+    if (/Invalid login credentials/i.test(m)) return '邮箱或密码不正确';
+    if (/User already registered/i.test(m)) return '该邮箱已注册，请直接登录';
+    if (/Password should be at least/i.test(m)) return '密码至少 6 位';
+    if (/Email not confirmed/i.test(m)) return '邮箱还没验证，请先到邮箱点确认链接';
+    if (/duplicate key value/i.test(m)) return '用户名已被占用，换一个试试';
+    if (/Failed to fetch/i.test(m)) return '连不上服务，检查网络或 Supabase 配置';
+    return m;
+  }
+
+  /* ---------------- 初始化 ---------------- */
+  function boot() {
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      setMsg('auth-msg', '加载依赖失败，刷新页面重试');
+      return;
+    }
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
+      setMsg('auth-msg', '尚未配置 Supabase：请在 site/config.js 填入项目 URL 与 anon key');
+      $('auth-submit').disabled = true;
+      return;
+    }
+    client = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true }
+    });
+
+    clearStaleSupabaseStorage();
+
+    client.auth.getSession().then(({ data }) => {
+      const session = data && data.session;
+      if (session && session.user) enterApp(session.user);
+      else showAuth();
+    });
+
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') { me = null; profile = null; showAuth(); }
+    });
+  }
+
+  // 防呆：配置换了项目后，旧的本地会话会让请求打到旧地址
+  function clearStaleSupabaseStorage() {
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('sb-') === 0 && k.indexOf('-auth-token') > -1) {
+          const raw = localStorage.getItem(k) || '';
+          if (raw.indexOf(cfg.SUPABASE_URL) === -1 && raw.length > 200) localStorage.removeItem(k);
+        }
+      }
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function showAuth() {
+    $('main-view').hidden = true;
+    $('auth-view').hidden = false;
+    closeSheets();
+  }
+
+  /* ---------------- 登录 / 注册 ---------------- */
+  let authMode = 'login';
+  $('auth-mode').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mode]');
+    if (!btn) return;
+    authMode = btn.dataset.mode;
+    Array.from($('auth-mode').children).forEach((b) => b.classList.toggle('active', b === btn));
+    $('username-field').hidden = authMode !== 'signup';
+    $('auth-submit').textContent = authMode === 'signup' ? '注册' : '登录';
+    setMsg('auth-msg', '');
+  });
+
+  $('auth-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('auth-email').value.trim();
+    const password = $('auth-password').value;
+    const username = $('auth-username').value.trim();
+    setMsg('auth-msg', '');
+
+    if (!email || !password) { setMsg('auth-msg', '请填写邮箱和密码'); return; }
+    if (authMode === 'signup' && !/^[\w\u4e00-\u9fa5]{2,20}$/.test(username)) {
+      setMsg('auth-msg', '用户名需 2～20 位，可用中文、字母、数字、下划线');
+      return;
+    }
+
+    $('auth-submit').disabled = true;
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await client.auth.signUp({
+          email, password, options: { data: { username } }
+        });
+        if (error) throw error;
+        if (data.session && data.session.user) {
+          await enterApp(data.session.user, username);
+        } else {
+          setMsg('auth-msg', '注册成功。若开启邮箱验证，请到邮箱点确认链接后再登录。');
+        }
+      } else {
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        await enterApp(data.user);
+      }
+    } catch (err) {
+      setMsg('auth-msg', friendlyError(err));
+    } finally {
+      $('auth-submit').disabled = false;
+    }
+  });
+
+  /* ---------------- 进入应用 ---------------- */
+  async function enterApp(user, signupUsername) {
+    me = { id: user.id, email: user.email };
+    $('auth-view').hidden = true;
+    $('main-view').hidden = false;
+
+    profile = await ensureProfile(user, signupUsername);
+    $('me-name').textContent = profile ? profile.username : (user.email || '').split('@')[0];
+
+    switchTab('notes');
+    await Promise.all([loadNotes(), loadFriends()]);
+  }
+
+  async function ensureProfile(user, signupUsername) {
+    const { data: existing } = await client.from('profiles').select('id, username').eq('id', user.id).maybeSingle();
+    if (existing) return existing;
+
+    const metaName = signupUsername || (user.user_metadata && user.user_metadata.username) || '';
+    let name = metaName && /^[\w\u4e00-\u9fa5]{2,20}$/.test(metaName)
+      ? metaName
+      : (user.email || 'user').split('@')[0].replace(/[^\w\u4e00-\u9fa5]/g, '').slice(0, 14) || 'user';
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data, error } = await client.from('profiles')
+        .insert({ id: user.id, username: name })
+        .select('id, username').maybeSingle();
+      if (!error && data) return data;
+      if (error && /duplicate key/i.test(error.message)) {
+        name = name.slice(0, 12) + Math.floor(Math.random() * 9000 + 1000);
+        continue;
+      }
+      toast(friendlyError(error));
+      break;
+    }
+    return null;
+  }
+
+  /* ---------------- 标签切换 ---------------- */
+  function switchTab(tab) {
+    state.tab = tab;
+    Array.from($('tabs').children).forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    ['notes', 'feed', 'friends'].forEach((t) => { $(t + '-panel').hidden = (t !== tab); });
+    if (tab === 'feed') loadFeed();
+    if (tab === 'friends') loadFriends();
+  }
+
+  $('tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tab]');
+    if (btn) switchTab(btn.dataset.tab);
+  });
+
+  $('refresh-feed').addEventListener('click', () => loadFeed(true));
+
+  /* ---------------- 我的笔记 ---------------- */
+  async function loadNotes() {
+    const { data, error } = await client.from('notes')
+      .select('id, title, content, updated_at')
+      .eq('owner', me.id)
+      .order('updated_at', { ascending: false });
+    if (error) { toast(friendlyError(error)); return; }
+    state.notes = data || [];
+    renderNotes();
+  }
+
+  function renderNotes() {
+    const box = $('notes-list');
+    if (!state.notes.length) {
+      box.innerHTML = '<p class="empty">还没有笔记，点“新建”写第一条。</p>';
+      return;
+    }
+    box.innerHTML = state.notes.map((n) => `
+      <article class="note-card" data-note="${esc(n.id)}">
+        <h3>${esc(n.title || '无标题')}</h3>
+        <p class="preview">${esc((n.content || '').slice(0, 120) || '（空白笔记）')}</p>
+        <p class="meta"><span>${n.content ? n.content.length + ' 字' : '空白'}</span><span>${fmtTime(n.updated_at)}</span></p>
+      </article>`).join('');
+  }
+
+  $('notes-list').addEventListener('click', (e) => {
+    const card = e.target.closest('[data-note]');
+    if (!card) return;
+    const note = state.notes.find((n) => n.id === card.dataset.note);
+    if (note) openEditor(note);
+  });
+
+  $('new-note').addEventListener('click', () => openEditor(null));
+
+  /* ---------------- 编辑器 ---------------- */
+  function openEditor(note) {
+    state.editorId = note ? note.id : null;
+    $('note-title').value = note ? note.title : '';
+    $('note-body').value = note ? note.content : '';
+    $('editor-state').textContent = note ? '编辑笔记' : '新建笔记';
+    $('editor-delete').hidden = !note;
+    $('own-comments').hidden = true;
+    $('editor-view').hidden = false;
+    $('note-title').focus();
+    if (note) loadOwnComments(note.id);
+  }
+
+  function closeSheets() {
+    $('editor-view').hidden = true;
+    $('reader-view').hidden = true;
+  }
+
+  $('editor-close').addEventListener('click', closeSheets);
+
+  $('editor-save').addEventListener('click', async () => {
+    const title = $('note-title').value.trim();
+    const content = $('note-body').value;
+    if (!title && !content.trim()) { toast('空笔记不用保存'); return; }
+
+    $('editor-save').disabled = true;
+    try {
+      const now = new Date().toISOString();
+      if (state.editorId) {
+        const { error } = await client.from('notes')
+          .update({ title, content, updated_at: now })
+          .eq('id', state.editorId).eq('owner', me.id);
+        if (error) throw error;
+      } else {
+        const { data, error } = await client.from('notes')
+          .insert({ owner: me.id, title, content, updated_at: now })
+          .select('id').maybeSingle();
+        if (error) throw error;
+        if (data) state.editorId = data.id;
+      }
+      closeSheets();
+      toast('已保存');
+      loadNotes();
+    } catch (err) {
+      toast(friendlyError(err));
+    } finally {
+      $('editor-save').disabled = false;
+    }
+  });
+
+  $('editor-delete').addEventListener('click', async () => {
+    if (!state.editorId) return;
+    if (!window.confirm('删除后不可恢复，确定删除这条笔记？')) return;
+    try {
+      const { error } = await client.from('notes').delete().eq('id', state.editorId).eq('owner', me.id);
+      if (error) throw error;
+      closeSheets();
+      toast('已删除');
+      loadNotes();
+    } catch (err) { toast(friendlyError(err)); }
+  });
+
+  async function loadOwnComments(noteId) {
+    const { data, error } = await client.from('comments')
+      .select('id, author, content, created_at')
+      .eq('note_id', noteId).order('created_at', { ascending: true });
+    if (error || !data || !data.length) return;
+
+    const names = await namesFor(data.map((c) => c.author));
+    $('own-comment-list').innerHTML = data.map((c) => `
+      <div class="comment">
+        <div class="c-head"><span>${esc(names[c.author] || '好友')}</span><span>${fmtTime(c.created_at)}</span></div>
+        <p class="c-text">${esc(c.content)}</p>
+      </div>`).join('');
+    $('own-comments').hidden = false;
+  }
+
+  async function namesFor(ids) {
+    const uniq = Array.from(new Set(ids.filter(Boolean)));
+    if (!uniq.length) return {};
+    const { data } = await client.from('profiles').select('id, username').in('id', uniq);
+    const map = {};
+    (data || []).forEach((p) => { map[p.id] = p.username; });
+    return map;
+  }
+
+  /* ---------------- 好友动态 ---------------- */
+  async function loadFeed(manual) {
+    const box = $('feed-list');
+    box.innerHTML = '<p class="empty">正在读取…</p>';
+
+    if (!state.friends.length) await loadFriends();
+    if (!state.friends.length) {
+      box.innerHTML = '<p class="empty">还没有好友。<br>到「好友」页用用户名添加对方，通过后就能互看笔记。</p>';
+      return;
+    }
+
+    const ids = state.friends.map((f) => f.id);
+    const { data, error } = await client.from('notes')
+      .select('id, owner, title, content, updated_at')
+      .in('owner', ids)
+      .order('updated_at', { ascending: false })
+      .limit(60);
+    if (error) { box.innerHTML = `<p class="empty">${esc(friendlyError(error))}</p>`; return; }
+    if (!data || !data.length) {
+      box.innerHTML = '<p class="empty">好友还没有写笔记，等等看。</p>';
+      return;
+    }
+
+    const names = {};
+    state.friends.forEach((f) => { names[f.id] = f.username; });
+    box.innerHTML = data.map((n) => `
+      <article class="note-card" data-feed="${esc(n.id)}">
+        <h3>${esc(n.title || '无标题')}</h3>
+        <p class="preview">${esc((n.content || '').slice(0, 120) || '（空白笔记）')}</p>
+        <p class="meta"><span>${esc(names[n.owner] || '好友')}</span><span>${fmtTime(n.updated_at)}</span></p>
+      </article>`).join('');
+    if (manual) toast('已刷新');
+  }
+
+  $('feed-list').addEventListener('click', (e) => {
+    const card = e.target.closest('[data-feed]');
+    if (!card) return;
+    client.from('notes')
+      .select('id, owner, title, content, updated_at')
+      .eq('id', card.dataset.feed).maybeSingle()
+      .then(({ data, error }) => {
+        if (error || !data) { toast(friendlyError(error)); return; }
+        openReader(data);
+      });
+  });
+
+  /* ---------------- 阅读 + 留言 ---------------- */
+  async function openReader(note) {
+    state.readingNote = note;
+    $('reader-title').textContent = note.title || '无标题';
+    $('reader-body').textContent = note.content || '（空白笔记）';
+    const names = await namesFor([note.owner]);
+    $('reader-author').textContent = names[note.owner] || '好友的笔记';
+    $('reader-meta').textContent = '更新于 ' + fmtTime(note.updated_at);
+    $('comment-input').value = '';
+    setMsg('comment-msg', '');
+    $('reader-view').hidden = false;
+    await loadComments(note.id);
+  }
+
+  $('reader-close').addEventListener('click', closeSheets);
+
+  async function loadComments(noteId) {
+    const box = $('comment-list');
+    const { data, error } = await client.from('comments')
+      .select('id, author, content, created_at')
+      .eq('note_id', noteId).order('created_at', { ascending: true });
+    if (error) { box.innerHTML = `<p class="empty">${esc(friendlyError(error))}</p>`; return; }
+    if (!data || !data.length) { box.innerHTML = '<p class="empty">还没有留言，说两句？</p>'; return; }
+
+    const names = await namesFor(data.map((c) => c.author));
+    box.innerHTML = data.map((c) => `
+      <div class="comment">
+        <div class="c-head"><span>${esc(names[c.author] || '好友')}</span><span>${fmtTime(c.created_at)}</span></div>
+        <p class="c-text">${esc(c.content)}</p>
+      </div>`).join('');
+  }
+
+  $('comment-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = $('comment-input').value.trim();
+    if (!text) { setMsg('comment-msg', '写点什么再发送'); return; }
+    if (!state.readingNote) return;
+
+    try {
+      const { error } = await client.from('comments')
+        .insert({ note_id: state.readingNote.id, author: me.id, content: text });
+      if (error) throw error;
+      $('comment-input').value = '';
+      setMsg('comment-msg', '');
+      toast('留言已发送');
+      await loadComments(state.readingNote.id);
+    } catch (err) { setMsg('comment-msg', friendlyError(err)); }
+  });
+
+  /* ---------------- 好友 ---------------- */
+  async function loadFriends() {
+    const { data: fs, error } = await client.from('friendships')
+      .select('id, requester, addressee, status, created_at');
+    if (error) { toast(friendlyError(error)); return; }
+
+    const accepted = (fs || []).filter((f) => f.status === 'accepted');
+    const pendingIn = (fs || []).filter((f) => f.status === 'pending' && f.addressee === me.id);
+
+    const others = accepted.map((f) => (f.requester === me.id ? f.addressee : f.requester));
+    const names = await namesFor(others.concat(pendingIn.map((f) => f.requester)));
+
+    state.friends = others.map((id) => ({ id, username: names[id] || '好友' }));
+
+    // 好友列表
+    const fbox = $('friends-list');
+    fbox.innerHTML = state.friends.length
+      ? state.friends.map((f) => `
+          <div class="friend-row">
+            <div><div class="who">${esc(f.username)}</div><div class="sub2">可互看笔记并留言</div></div>
+            <button class="btn tiny ghost" data-remove="${esc(f.id)}">移除</button>
+          </div>`).join('')
+      : '<p class="empty">还没有好友。</p>';
+
+    // 待处理
+    const rbox = $('requests-list');
+    rbox.innerHTML = pendingIn.length
+      ? pendingIn.map((f) => `
+          <div class="request-row">
+            <div class="who">${esc(names[f.requester] || '有人')}</div>
+            <div class="request-actions">
+              <button class="btn tiny primary" data-accept="${esc(f.id)}">接受</button>
+              <button class="btn tiny" data-reject="${esc(f.id)}">拒绝</button>
+            </div>
+          </div>`).join('')
+      : '<p class="empty">没有待处理的申请。</p>';
+  }
+
+  $('friends-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-remove]');
+    if (!btn) return;
+    if (!window.confirm('移除后双方将无法互看笔记，确定？')) return;
+    const otherId = btn.dataset.remove;
+    const { error } = await client.from('friendships').delete()
+      .or(`and(requester.eq.${me.id},addressee.eq.${otherId}),and(requester.eq.${otherId},addressee.eq.${me.id})`)
+      .eq('status', 'accepted');
+    if (error) toast(friendlyError(error));
+    else { toast('已移除'); loadFriends(); }
+  });
+
+  $('requests-list').addEventListener('click', async (e) => {
+    const acc = e.target.closest('[data-accept]');
+    const rej = e.target.closest('[data-reject]');
+    if (acc) {
+      const { error } = await client.from('friendships')
+        .update({ status: 'accepted' }).eq('id', acc.dataset.accept).eq('addressee', me.id);
+      if (error) toast(friendlyError(error)); else { toast('已成为好友'); loadFriends(); }
+    } else if (rej) {
+      const { error } = await client.from('friendships').delete().eq('id', rej.dataset.reject);
+      if (error) toast(friendlyError(error)); else { toast('已拒绝'); loadFriends(); }
+    }
+  });
+
+  $('add-friend').addEventListener('click', async () => {
+    const name = $('friend-name').value.trim();
+    setMsg('friend-msg', '');
+    if (!name) { setMsg('friend-msg', '请输入对方的用户名'); return; }
+    if (name === (profile && profile.username)) { setMsg('friend-msg', '不能加自己'); return; }
+
+    const { data: target, error } = await client.from('profiles')
+      .select('id, username').eq('username', name).maybeSingle();
+    if (error) { setMsg('friend-msg', friendlyError(error)); return; }
+    if (!target) { setMsg('friend-msg', '没有找到这个用户名'); return; }
+
+    // 对方已经申请过我 → 直接接受
+    const { data: reverse } = await client.from('friendships')
+      .select('id, status').eq('requester', target.id).eq('addressee', me.id).maybeSingle();
+    if (reverse) {
+      if (reverse.status === 'accepted') { setMsg('friend-msg', '你们已经是好友了'); return; }
+      const { error: e2 } = await client.from('friendships')
+        .update({ status: 'accepted' }).eq('id', reverse.id).eq('addressee', me.id);
+      if (e2) setMsg('friend-msg', friendlyError(e2));
+      else { setMsg('friend-msg', '对方此前已申请，已直接互加为好友'); $('friend-name').value = ''; loadFriends(); }
+      return;
+    }
+
+    const { error: e3 } = await client.from('friendships')
+      .insert({ requester: me.id, addressee: target.id, status: 'pending' });
+    if (e3) {
+      setMsg('friend-msg', /duplicate key/i.test(e3.message) ? '已经发过申请，等对方处理' : friendlyError(e3));
+      return;
+    }
+    setMsg('friend-msg', '申请已发送，等对方通过');
+    $('friend-name').value = '';
+  });
+
+  /* ---------------- 退出 ---------------- */
+  $('logout').addEventListener('click', async () => {
+    await client.auth.signOut();
+    me = null; profile = null;
+    state = { tab: 'notes', notes: [], editorId: null, readingNote: null, friends: [] };
+    $('notes-list').innerHTML = '<p class="empty">还没有笔记，点“新建”写第一条。</p>';
+    $('feed-list').innerHTML = '<p class="empty">加了好友之后，这里会出现他们最近的笔记。</p>';
+    $('friends-list').innerHTML = '<p class="empty">还没有好友。</p>';
+    $('requests-list').innerHTML = '<p class="empty">没有待处理的申请。</p>';
+    showAuth();
+  });
+
+  boot();
+ })();

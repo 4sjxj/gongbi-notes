@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>共笔 · 和好友共享的笔记</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="shell">
+
+  <!-- 登录 / 注册 -->
+  <section id="auth-view" class="view">
+    <div class="auth-head">
+      <h1>共笔</h1>
+      <p>写自己的笔记，和好友互看、互留言</p>
+    </div>
+
+    <div class="segmented" id="auth-mode">
+      <button class="seg active" data-mode="login">登录</button>
+      <button class="seg" data-mode="signup">注册</button>
+    </div>
+
+    <form id="auth-form" class="card form">
+      <label class="field">
+        <span>邮箱</span>
+        <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" />
+      </label>
+      <label class="field" id="username-field" hidden>
+        <span>用户名</span>
+        <input id="auth-username" type="text" autocomplete="nickname" placeholder="2～20 位，好友靠它找到你" />
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input id="auth-password" type="password" required autocomplete="current-password" placeholder="至少 6 位" />
+      </label>
+      <button id="auth-submit" class="btn primary block" type="submit">登录</button>
+      <p class="msg" id="auth-msg"></p>
+    </form>
+
+    <p class="footnote">登录后，你的笔记仅自己与已接受的好友可读，陌生人看不到内容。</p>
+  </section>
+
+  <!-- 主界面 -->
+  <section id="main-view" class="view" hidden>
+    <header class="topbar">
+      <div class="topbar-row">
+        <div>
+          <p class="hi">当前账号</p>
+          <p class="me-name" id="me-name">—</p>
+        </div>
+        <button id="logout" class="link">退出</button>
+      </div>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="notes">我的笔记</button>
+        <button class="tab" data-tab="feed">好友动态</button>
+        <button class="tab" data-tab="friends">好友</button>
+      </nav>
+    </header>
+
+    <!-- 我的笔记 -->
+    <section class="panel active" id="notes-panel">
+      <div class="panel-head">
+        <h2>我的笔记</h2>
+        <button class="btn small" id="new-note">新建</button>
+      </div>
+      <div id="notes-list" class="list"><p class="empty">还没有笔记，点“新建”写第一条。</p></div>
+    </section>
+
+    <!-- 好友动态 -->
+    <section class="panel" id="feed-panel">
+      <div class="panel-head">
+        <h2>好友动态</h2>
+        <button class="btn small ghost" id="refresh-feed">刷新</button>
+      </div>
+      <div id="feed-list" class="list"><p class="empty">加了好友之后，这里会出现他们最近的笔记。</p></div>
+    </section>
+
+    <!-- 好友 -->
+    <section class="panel" id="friends-panel">
+      <div class="panel-head"><h2>好友</h2></div>
+
+      <div class="card form compact">
+        <label class="field">
+          <span>按用户名添加</span>
+          <input id="friend-name" type="text" placeholder="输入对方的用户名" />
+        </label>
+        <button class="btn primary block" id="add-friend">发送好友申请</button>
+        <p class="msg" id="friend-msg"></p>
+      </div>
+
+      <h3 class="sub">待我处理</h3>
+      <div id="requests-list" class="list"><p class="empty">没有待处理的申请。</p></div>
+
+      <h3 class="sub">我的好友</h3>
+      <div id="friends-list" class="list"><p class="empty">还没有好友。</p></div>
+    </section>
+  </section>
+
+  <!-- 笔记编辑 -->
+  <section id="editor-view" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="editor-close">返回</button>
+      <span class="sheet-title" id="editor-state">编辑笔记</span>
+      <button class="link strong" id="editor-save">保存</button>
+    </div>
+    <div class="sheet-body">
+      <input id="note-title" class="note-title" placeholder="标题" />
+      <textarea id="note-body" class="note-body" placeholder="开始记录…"></textarea>
+      <div class="sheet-actions">
+        <button class="btn danger ghost" id="editor-delete" hidden>删除这条笔记</button>
+      </div>
+      <div id="own-comments" class="comments" hidden>
+        <h3 class="sub">好友留言</h3>
+        <div id="own-comment-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 阅读好友笔记 -->
+  <section id="reader-view" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="reader-close">返回</button>
+      <span class="sheet-title" id="reader-author">好友的笔记</span>
+      <span></span>
+    </div>
+    <div class="sheet-body">
+      <h2 class="reader-title" id="reader-title">—</h2>
+      <p class="reader-meta" id="reader-meta"></p>
+      <div class="reader-body" id="reader-body"></div>
+
+      <h3 class="sub">留言</h3>
+      <div id="comment-list" class="comments-list"><p class="empty">还没有留言，说两句？</p></div>
+
+      <form id="comment-form" class="card form compact">
+        <label class="field">
+          <span>写留言</span>
+          <textarea id="comment-input" rows="2" placeholder="给对方留句话…"></textarea>
+        </label>
+        <button class="btn primary block" type="submit">发送留言</button>
+        <p class="msg" id="comment-msg"></p>
+      </form>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
