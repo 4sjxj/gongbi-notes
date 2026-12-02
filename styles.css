@@ -357,3 +357,29 @@ a.music-row:hover { background: #fff8fa; }
   width: 100%; border-radius: 12px; display: block; max-height: 420px; object-fit: cover;
 }
 .editor-image .link { margin-top: 6px; }
+
+/* ---------- 渐变照片背景 ---------- */
+html {
+  background:
+    radial-gradient(125% 78% at 10% -4%, rgba(247,201,214,.78), rgba(247,201,214,0) 64%),
+    radial-gradient(115% 72% at 92% 2%, rgba(242,216,190,.70), rgba(242,216,190,0) 68%),
+    radial-gradient(100% 60% at 50% 106%, rgba(203,198,192,.55), rgba(203,198,192,0) 74%),
+    linear-gradient(170deg, #fffaf9 0%, #fdf1f3 22%, #faf2e6 50%, #f2eee9 78%, #eae7e4 100%);
+  background-attachment: fixed;
+  background-size: cover;
+  min-height: 100%;
+}
+body { background: transparent; }
+.bg-photo {
+  position: fixed; inset: -18%; z-index: -1; pointer-events: none;
+  background: var(--bg-photo, none) center / cover no-repeat;
+  filter: blur(28px) saturate(1.05);
+  opacity: .22; mix-blend-mode: multiply;
+}
+
+.card, .post, .note-card, .music-bar {
+  background: rgba(255,255,255,.85);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.music-bar { background: rgba(255,255,255,.80); }
