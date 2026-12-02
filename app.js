@@ -1430,15 +1430,17 @@
     }
   };
   const AI_PROVIDER_KEY = 'wjxjh_ai_provider';
+  // 安装包里会额外注入一份默认 key（只写进 APK，不提交到公开仓库）
+  const AI_DEFAULT_KEYS = { siliconflow: '', deepseek: '' };
   const AI_ACTION_RE = /@@ACTION\s*(\{[^\n]*\})/g;
 
   let aiMessages = [];
   let aiBusy = false;
 
   function aiProvider() {
-    let p = 'deepseek';
-    try { p = localStorage.getItem(AI_PROVIDER_KEY) || 'deepseek'; } catch (e) {}
-    return AI_PROVIDERS[p] ? p : 'deepseek';
+    let p = 'siliconflow';
+    try { p = localStorage.getItem(AI_PROVIDER_KEY) || 'siliconflow'; } catch (e) {}
+    return AI_PROVIDERS[p] ? p : 'siliconflow';
   }
   function aiCfg() { return AI_PROVIDERS[aiProvider()]; }
   function aiKeyStore(p) { return 'wjxjh_ai_key_' + p; }
@@ -1447,7 +1449,9 @@
     try { return localStorage.getItem(aiModelStore(aiProvider())) || aiCfg().model; } catch (e) { return aiCfg().model; }
   }
   function aiKey() {
-    try { return localStorage.getItem(aiKeyStore(aiProvider())) || ''; } catch (e) { return ''; }
+    let v = '';
+    try { v = localStorage.getItem(aiKeyStore(aiProvider())) || ''; } catch (e) {}
+    return v || AI_DEFAULT_KEYS[aiProvider()] || '';
   }
   function aiReady() { return aiCfg().needKey ? !!aiKey() : true; }
   function aiPartner() { return (state.friends && state.friends[0]) || null; }
