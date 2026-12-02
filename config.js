@@ -1,6 +1,5 @@
-// 前端配置：部署前把下面两处填成你自己 Supabase 项目的信息
-// Supabase 控制台 → Project Settings → API 可找到
+// 前端配置：Supabase 项目地址与公开密钥（publishable key，可安全用于浏览器）
 window.APP_CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: ''
+  SUPABASE_URL: 'https://xdgbmrfglwooaotsnttf.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_XgpjmBQ2734OFVGo-d1CSg_Vr2ImJzn'
 };
