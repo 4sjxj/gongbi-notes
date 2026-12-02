@@ -328,7 +328,7 @@
 
   /* 物理返回键 / 手势返回：先关最上层的页面，再退出 */
   window.__appBack = function () {
-    const order = ['consent', 'player-sheet', 'music-sheet', 'editor-view', 'reader-view'];
+    const order = ['consent', 'player-sheet', 'music-sheet', 'loveclock-sheet', 'moments-sheet', 'menu-sheet', 'editor-view', 'reader-view'];
     for (let i = 0; i < order.length; i++) {
       const el = $(order[i]);
       if (el && !el.hidden) {
@@ -862,6 +862,200 @@
     $('ping-alert').hidden = true;
     stopAlarm();
     loadPings();
+  });
+
+  /* ---------------- 菜单 · 恋爱时间 · 恋爱记录 ---------------- */
+  const LOVE_KEY = 'wjxjh_love_start';
+  let loveStart = (function () {
+    try { return localStorage.getItem(LOVE_KEY) || '2025-10-10'; } catch (e) { return '2025-10-10'; }
+  })();
+  let clockTimer = null;
+  let pickedMomentFile = null;
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function loveStartDate() {
+    const p = loveStart.split('-').map(Number);
+    return new Date(p[0], (p[1] || 1) - 1, p[2] || 1, 0, 0, 0);
+  }
+  function fmtLove(date) {
+    return date.getFullYear() + ' 年 ' + (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日';
+  }
+
+  async function loadLoveStart() {
+    try {
+      const { data } = await client.from('profiles').select('love_start').eq('id', me.id).maybeSingle();
+      if (data && data.love_start) loveStart = data.love_start;
+    } catch (e) {}
+    try { localStorage.setItem(LOVE_KEY, loveStart); } catch (e) {}
+    $('love-start').value = loveStart;
+    renderClock();
+  }
+
+  function renderClock() {
+    const st = loveStartDate();
+    const now = new Date();
+    const ms = Math.max(0, now - st);
+    const days = Math.floor(ms / 86400000);
+    $('clock-days').textContent = days;
+    $('clock-since').textContent = '从 ' + fmtLove(st) + ' 开始';
+
+    // 几年几个月
+    let y = now.getFullYear() - st.getFullYear();
+    let m = now.getMonth() - st.getMonth();
+    let d = now.getDate() - st.getDate();
+    if (d < 0) { m -= 1; d += new Date(now.getFullYear(), now.getMonth(), 0).getDate(); }
+    if (m < 0) { y -= 1; m += 12; }
+    $('clock-years').textContent = y + ' 年 ' + m + ' 个月';
+
+    $('clock-weekends').textContent = Math.floor(days / 7) + ' 个';
+
+    // 下一个纪念日
+    const marks = [100, 200, 365, 520, 1000, 1314, 2000, 3000, 3650];
+    const next = marks.find((x) => x > days);
+    if (next) {
+      $('clock-next').textContent = '还有 ' + (next - days) + ' 天';
+      $('clock-next').parentElement.querySelector('small').textContent = '第 ' + next + ' 天';
+    } else {
+      $('clock-next').textContent = '长长久久';
+      $('clock-next').parentElement.querySelector('small').textContent = '一起很久了';
+    }
+
+    $('clock-miles').innerHTML = marks.map((x) => {
+      const date = new Date(st.getTime() + x * 86400000);
+      const left = x - days;
+      const name = x === 365 ? '一周年' : x === 3650 ? '十周年' : x === 1314 ? '一生一世' : '第 ' + x + ' 天';
+      return '<div class="mile-row' + (left <= 0 ? ' past' : '') + '">'
+        + '<div><div class="m-name">' + name + '</div><div class="m-date">' + date.getFullYear() + '.' + pad2(date.getMonth() + 1) + '.' + pad2(date.getDate()) + '</div></div>'
+        + '<div class="m-state">' + (left <= 0 ? '已到达' + (left < 0 ? ' · ' + (-left) + ' 天前' : '') : '还有 ' + left + ' 天') + '</div>'
+        + '</div>';
+    }).join('');
+
+    paintClockTimer();
+  }
+
+  function paintClockTimer() {
+    const ms = Math.max(0, Date.now() - loveStartDate().getTime());
+    const days = Math.floor(ms / 86400000);
+    const h = Math.floor(ms / 3600000) % 24;
+    const mm = Math.floor(ms / 60000) % 60;
+    const ss = Math.floor(ms / 1000) % 60;
+    $('clock-timer').textContent = days + ' 天 ' + pad2(h) + ':' + pad2(mm) + ':' + pad2(ss);
+  }
+
+  function startClock() { stopClock(); clockTimer = setInterval(paintClockTimer, 1000); }
+  function stopClock() { if (clockTimer) clearInterval(clockTimer); clockTimer = null; }
+
+  $('love-start').addEventListener('change', async (e) => {
+    const v = e.target.value;
+    if (!v) return;
+    loveStart = v;
+    try { localStorage.setItem(LOVE_KEY, v); } catch (err) {}
+    renderClock();
+    const { error } = await client.from('profiles').update({ love_start: v }).eq('id', me.id);
+    setMsg('love-msg', error ? friendlyError(error) : '已保存，两个人都按这一天算');
+  });
+
+  // 菜单
+  $('menu-open').addEventListener('click', () => { $('menu-sheet').hidden = false; });
+  $('menu-close').addEventListener('click', () => { $('menu-sheet').hidden = true; });
+  $('go-music').addEventListener('click', () => { $('menu-sheet').hidden = true; $('m-open').click(); });
+
+  $('go-loveclock').addEventListener('click', async () => {
+    $('menu-sheet').hidden = true;
+    $('loveclock-sheet').hidden = false;
+    await loadLoveStart();
+    startClock();
+  });
+  $('loveclock-close').addEventListener('click', () => { $('loveclock-sheet').hidden = true; stopClock(); });
+
+  // 恋爱记录
+  function momentWho(uid) {
+    if (profile && profile.id === uid) return '我';
+    const f = (state.friends || []).find((x) => x.id === uid);
+    return f ? f.username : 'TA';
+  }
+
+  async function loadMoments() {
+    const box = $('moments-grid');
+    const { data, error } = await client.from('moments')
+      .select('id, owner, image_path, caption, happened_at')
+      .order('happened_at', { ascending: false })
+      .limit(100);
+    if (error) {
+      box.innerHTML = '<p class="empty">先执行 supabase/moments.sql 建记录表</p>';
+      return;
+    }
+    if (!data || !data.length) {
+      box.innerHTML = '<p class="empty">还没有记录，点右上角「记一笔」。</p>';
+      return;
+    }
+    box.innerHTML = data.map((m) => {
+      const dd = (m.happened_at || '').replace(/-/g, '.');
+      return '<div class="moment-card">'
+        + '<img src="' + esc(m.image_path) + '" alt="" loading="lazy" />'
+        + '<div class="mm-body"><p class="mm-cap">' + esc(m.caption || '那天') + '</p>'
+        + '<div class="mm-date">' + dd + ' · ' + esc(momentWho(m.owner)) + '</div></div>'
+        + '</div>';
+    }).join('');
+  }
+
+  function resetMomentForm() {
+    pickedMomentFile = null;
+    $('moment-image').value = '';
+    $('moment-caption').value = '';
+    $('moment-preview').hidden = true;
+    $('moment-preview-el').removeAttribute('src');
+    setMsg('moment-msg', '');
+    const today = new Date();
+    $('moment-date').value = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
+    $('moment-pick-hint').textContent = '一张就好';
+  }
+
+  $('go-moments').addEventListener('click', async () => {
+    $('menu-sheet').hidden = true;
+    $('moments-sheet').hidden = false;
+    $('moment-form').hidden = true;
+    resetMomentForm();
+    await loadMoments();
+  });
+  $('moments-close').addEventListener('click', () => { $('moments-sheet').hidden = true; });
+
+  $('moment-toggle').addEventListener('click', () => {
+    const f = $('moment-form');
+    f.hidden = !f.hidden;
+    if (!f.hidden) { resetMomentForm(); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+  $('moment-pick-image').addEventListener('click', () => $('moment-image').click());
+  $('moment-image').addEventListener('change', (e) => {
+    const f = (e.target.files || [])[0];
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) { setMsg('moment-msg', '照片建议小于 10MB'); return; }
+    pickedMomentFile = f;
+    $('moment-preview-el').src = URL.createObjectURL(f);
+    $('moment-preview').hidden = false;
+    $('moment-pick-hint').textContent = '已选择 1 张';
+  });
+
+  $('moment-save').addEventListener('click', async () => {
+    if (!pickedMomentFile) { setMsg('moment-msg', '先选一张照片'); return; }
+    const caption = $('moment-caption').value.trim();
+    const when = $('moment-date').value || null;
+    $('moment-save').disabled = true;
+    try {
+      setMsg('moment-msg', '正在上传照片…');
+      const url = await uploadImage(pickedMomentFile);
+      const { error } = await client.from('moments').insert({
+        owner: me.id, image_path: url, caption: caption, happened_at: when
+      });
+      if (error) throw error;
+      $('moment-form').hidden = true;
+      toast('已记下来');
+      loadMoments();
+    } catch (err) {
+      setMsg('moment-msg', friendlyError(err));
+    } finally {
+      $('moment-save').disabled = false;
+    }
   });
 
   /* ---------------- 退出 ---------------- */

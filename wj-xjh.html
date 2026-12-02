@@ -545,6 +545,75 @@ body { background: transparent; }
   .ping-ring { width: 300px; height: 300px; }
 }
 
+/* ---------- 菜单 ---------- */
+.top-actions { display: flex; gap: 4px; }
+.menu-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  background: rgba(255,255,255,.86); border: 1px solid rgba(255,255,255,.7);
+  border-radius: 16px; padding: 14px 16px; font-family: inherit; text-align: left;
+  cursor: pointer; min-height: 64px;
+}
+.menu-row:active { transform: scale(.99); }
+.menu-emoji {
+  flex: 0 0 38px; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; font-size: 17px;
+  background: linear-gradient(135deg, #ff5f8f, #ffb3c1);
+}
+.menu-main { flex: 1; display: grid; gap: 3px; }
+.menu-title { font-size: 16px; font-weight: 700; color: var(--text); }
+.menu-sub { font-size: 12px; color: var(--muted); }
+.menu-arrow { color: #c7c7cc; font-size: 22px; }
+.sheet-tail { width: 46px; }
+
+/* ---------- 恋爱时间 ---------- */
+.clock-card {
+  border-radius: 24px; padding: 26px 18px 22px; text-align: center; color: #fff;
+  background:
+    radial-gradient(120% 90% at 50% -10%, #ffd2de 0%, #ff9bb6 40%, #ff5f8f 100%);
+  box-shadow: 0 18px 40px rgba(255,95,143,.28);
+}
+.clock-label { margin: 0; font-size: 13px; letter-spacing: 2px; opacity: .92; }
+.clock-days { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 8px 0 2px; }
+.clock-days span { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
+.clock-days small { font-size: 16px; font-weight: 600; opacity: .9; }
+.clock-since { margin: 0; font-size: 13px; opacity: .85; }
+.clock-timer {
+  margin-top: 14px; font-size: 18px; letter-spacing: 2px;
+  font-variant-numeric: tabular-nums; opacity: .95;
+}
+
+.clock-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.mini {
+  background: rgba(255,255,255,.86); border-radius: 14px; padding: 12px 8px; text-align: center;
+}
+.mini span { display: block; font-size: 15px; font-weight: 700; color: #ff3d78; }
+.mini small { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+.mile-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(255,255,255,.86); border-radius: 14px; padding: 12px 14px;
+}
+.mile-row .m-name { font-size: 14px; font-weight: 600; }
+.mile-row .m-date { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.mile-row .m-state { font-size: 13px; color: #ff3d78; font-weight: 600; }
+.mile-row.past { opacity: .72; }
+.mile-row.past .m-state { color: var(--muted); }
+
+/* ---------- 恋爱记录 ---------- */
+.moments-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.moment-card {
+  background: rgba(255,255,255,.9); border-radius: 16px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.7); cursor: pointer;
+}
+.moment-card img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #f2f2f7; }
+.moment-card .mm-body { padding: 9px 11px 11px; }
+.moment-card .mm-cap { font-size: 13px; font-weight: 600; line-height: 1.4; margin: 0; word-break: break-word; }
+.moment-card .mm-date { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.moment-pick { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.moment-detail img { width: 100%; border-radius: 14px; display: block; }
+.moment-detail h3 { margin: 12px 0 4px; font-size: 17px; }
+.moment-detail p { margin: 0; color: var(--muted); font-size: 13px; }
+
 </style>
 </head>
 <body>
@@ -590,7 +659,10 @@ body { background: transparent; }
           <p class="hi">当前账号</p>
           <p class="me-name" id="me-name">—</p>
         </div>
-        <button id="logout" class="link">退出</button>
+        <div class="top-actions">
+          <button id="menu-open" class="link">菜单</button>
+          <button id="logout" class="link">退出</button>
+        </div>
       </div>
       <nav class="tabs" id="tabs">
         <button class="tab active" data-tab="notes">我的笔记</button>
@@ -751,6 +823,101 @@ body { background: transparent; }
         <button class="btn primary block" type="submit">发送留言</button>
         <p class="msg" id="comment-msg"></p>
       </form>
+    </div>
+  </section>
+
+  <!-- 菜单 -->
+  <section id="menu-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="menu-close">关闭</button>
+      <span class="sheet-title">菜单</span>
+      <span class="sheet-tail"></span>
+    </div>
+    <div class="sheet-body">
+      <div class="list">
+        <button class="menu-row" id="go-loveclock">
+          <span class="menu-emoji">♥</span>
+          <span class="menu-main"><span class="menu-title">恋爱时间</span><span class="menu-sub">从 10.10 开始，一天一天数着</span></span>
+          <span class="menu-arrow">›</span>
+        </button>
+        <button class="menu-row" id="go-moments">
+          <span class="menu-emoji">▣</span>
+          <span class="menu-main"><span class="menu-title">恋爱记录</span><span class="menu-sub">照片、一句话、那天发生了什么</span></span>
+          <span class="menu-arrow">›</span>
+        </button>
+        <button class="menu-row" id="go-music">
+          <span class="menu-emoji">♪</span>
+          <span class="menu-main"><span class="menu-title">我们的歌单</span><span class="menu-sub">换歌、导入手机里的歌</span></span>
+          <span class="menu-arrow">›</span>
+        </button>
+      </div>
+      <p class="footnote">这两个页面只有你们两个人能看到。</p>
+    </div>
+  </section>
+
+  <!-- 恋爱时间 -->
+  <section id="loveclock-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="loveclock-close">返回</button>
+      <span class="sheet-title">恋爱时间</span>
+      <span class="sheet-tail"></span>
+    </div>
+    <div class="sheet-body">
+      <div class="clock-card">
+        <p class="clock-label">我们已经在一起</p>
+        <div class="clock-days"><span id="clock-days">0</span><small>天</small></div>
+        <p class="clock-since" id="clock-since">从 10.10 开始</p>
+        <div class="clock-timer" id="clock-timer">00:00:00</div>
+      </div>
+
+      <div class="clock-mini">
+        <div class="mini"><span id="clock-years">—</span><small>按年月算</small></div>
+        <div class="mini"><span id="clock-weekends">—</span><small>一起过的周末</small></div>
+        <div class="mini"><span id="clock-next">—</span><small>下一个纪念日</small></div>
+      </div>
+
+      <h3 class="sub">里程碑</h3>
+      <div id="clock-miles" class="list"></div>
+
+      <div class="card form compact">
+        <label class="field">
+          <span>在一起的日期</span>
+          <input type="date" id="love-start" />
+        </label>
+        <p class="row-sub">如果年份不对，在这里改成正确的那天，天数和纪念日会自动重算。</p>
+        <p class="msg" id="love-msg"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 恋爱记录 -->
+  <section id="moments-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="moments-close">返回</button>
+      <span class="sheet-title">恋爱记录</span>
+      <button class="link strong" id="moment-toggle">记一笔</button>
+    </div>
+    <div class="sheet-body">
+      <div id="moment-form" class="card form compact" hidden>
+        <div class="moment-pick">
+          <button class="btn small ghost" id="moment-pick-image">选择照片</button>
+          <input id="moment-image" type="file" accept="image/*" hidden />
+          <span class="row-sub" id="moment-pick-hint">一张就好</span>
+        </div>
+        <div id="moment-preview" class="editor-image" hidden><img id="moment-preview-el" alt="" /></div>
+        <label class="field">
+          <span>这一天</span>
+          <input type="date" id="moment-date" />
+        </label>
+        <label class="field">
+          <span>写一句话</span>
+          <input id="moment-caption" type="text" maxlength="60" placeholder="比如：第一次一起去海边" />
+        </label>
+        <button class="btn primary block" id="moment-save">保存这条记录</button>
+        <p class="msg" id="moment-msg"></p>
+      </div>
+
+      <div id="moments-grid" class="moments-grid"><p class="empty">还没有记录，点右上角「记一笔」。</p></div>
     </div>
   </section>
 
@@ -1202,7 +1369,7 @@ window.APP_CONFIG = {
 
   /* 物理返回键 / 手势返回：先关最上层的页面，再退出 */
   window.__appBack = function () {
-    const order = ['consent', 'player-sheet', 'music-sheet', 'editor-view', 'reader-view'];
+    const order = ['consent', 'player-sheet', 'music-sheet', 'loveclock-sheet', 'moments-sheet', 'menu-sheet', 'editor-view', 'reader-view'];
     for (let i = 0; i < order.length; i++) {
       const el = $(order[i]);
       if (el && !el.hidden) {
@@ -1736,6 +1903,200 @@ window.APP_CONFIG = {
     $('ping-alert').hidden = true;
     stopAlarm();
     loadPings();
+  });
+
+  /* ---------------- 菜单 · 恋爱时间 · 恋爱记录 ---------------- */
+  const LOVE_KEY = 'wjxjh_love_start';
+  let loveStart = (function () {
+    try { return localStorage.getItem(LOVE_KEY) || '2025-10-10'; } catch (e) { return '2025-10-10'; }
+  })();
+  let clockTimer = null;
+  let pickedMomentFile = null;
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function loveStartDate() {
+    const p = loveStart.split('-').map(Number);
+    return new Date(p[0], (p[1] || 1) - 1, p[2] || 1, 0, 0, 0);
+  }
+  function fmtLove(date) {
+    return date.getFullYear() + ' 年 ' + (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日';
+  }
+
+  async function loadLoveStart() {
+    try {
+      const { data } = await client.from('profiles').select('love_start').eq('id', me.id).maybeSingle();
+      if (data && data.love_start) loveStart = data.love_start;
+    } catch (e) {}
+    try { localStorage.setItem(LOVE_KEY, loveStart); } catch (e) {}
+    $('love-start').value = loveStart;
+    renderClock();
+  }
+
+  function renderClock() {
+    const st = loveStartDate();
+    const now = new Date();
+    const ms = Math.max(0, now - st);
+    const days = Math.floor(ms / 86400000);
+    $('clock-days').textContent = days;
+    $('clock-since').textContent = '从 ' + fmtLove(st) + ' 开始';
+
+    // 几年几个月
+    let y = now.getFullYear() - st.getFullYear();
+    let m = now.getMonth() - st.getMonth();
+    let d = now.getDate() - st.getDate();
+    if (d < 0) { m -= 1; d += new Date(now.getFullYear(), now.getMonth(), 0).getDate(); }
+    if (m < 0) { y -= 1; m += 12; }
+    $('clock-years').textContent = y + ' 年 ' + m + ' 个月';
+
+    $('clock-weekends').textContent = Math.floor(days / 7) + ' 个';
+
+    // 下一个纪念日
+    const marks = [100, 200, 365, 520, 1000, 1314, 2000, 3000, 3650];
+    const next = marks.find((x) => x > days);
+    if (next) {
+      $('clock-next').textContent = '还有 ' + (next - days) + ' 天';
+      $('clock-next').parentElement.querySelector('small').textContent = '第 ' + next + ' 天';
+    } else {
+      $('clock-next').textContent = '长长久久';
+      $('clock-next').parentElement.querySelector('small').textContent = '一起很久了';
+    }
+
+    $('clock-miles').innerHTML = marks.map((x) => {
+      const date = new Date(st.getTime() + x * 86400000);
+      const left = x - days;
+      const name = x === 365 ? '一周年' : x === 3650 ? '十周年' : x === 1314 ? '一生一世' : '第 ' + x + ' 天';
+      return '<div class="mile-row' + (left <= 0 ? ' past' : '') + '">'
+        + '<div><div class="m-name">' + name + '</div><div class="m-date">' + date.getFullYear() + '.' + pad2(date.getMonth() + 1) + '.' + pad2(date.getDate()) + '</div></div>'
+        + '<div class="m-state">' + (left <= 0 ? '已到达' + (left < 0 ? ' · ' + (-left) + ' 天前' : '') : '还有 ' + left + ' 天') + '</div>'
+        + '</div>';
+    }).join('');
+
+    paintClockTimer();
+  }
+
+  function paintClockTimer() {
+    const ms = Math.max(0, Date.now() - loveStartDate().getTime());
+    const days = Math.floor(ms / 86400000);
+    const h = Math.floor(ms / 3600000) % 24;
+    const mm = Math.floor(ms / 60000) % 60;
+    const ss = Math.floor(ms / 1000) % 60;
+    $('clock-timer').textContent = days + ' 天 ' + pad2(h) + ':' + pad2(mm) + ':' + pad2(ss);
+  }
+
+  function startClock() { stopClock(); clockTimer = setInterval(paintClockTimer, 1000); }
+  function stopClock() { if (clockTimer) clearInterval(clockTimer); clockTimer = null; }
+
+  $('love-start').addEventListener('change', async (e) => {
+    const v = e.target.value;
+    if (!v) return;
+    loveStart = v;
+    try { localStorage.setItem(LOVE_KEY, v); } catch (err) {}
+    renderClock();
+    const { error } = await client.from('profiles').update({ love_start: v }).eq('id', me.id);
+    setMsg('love-msg', error ? friendlyError(error) : '已保存，两个人都按这一天算');
+  });
+
+  // 菜单
+  $('menu-open').addEventListener('click', () => { $('menu-sheet').hidden = false; });
+  $('menu-close').addEventListener('click', () => { $('menu-sheet').hidden = true; });
+  $('go-music').addEventListener('click', () => { $('menu-sheet').hidden = true; $('m-open').click(); });
+
+  $('go-loveclock').addEventListener('click', async () => {
+    $('menu-sheet').hidden = true;
+    $('loveclock-sheet').hidden = false;
+    await loadLoveStart();
+    startClock();
+  });
+  $('loveclock-close').addEventListener('click', () => { $('loveclock-sheet').hidden = true; stopClock(); });
+
+  // 恋爱记录
+  function momentWho(uid) {
+    if (profile && profile.id === uid) return '我';
+    const f = (state.friends || []).find((x) => x.id === uid);
+    return f ? f.username : 'TA';
+  }
+
+  async function loadMoments() {
+    const box = $('moments-grid');
+    const { data, error } = await client.from('moments')
+      .select('id, owner, image_path, caption, happened_at')
+      .order('happened_at', { ascending: false })
+      .limit(100);
+    if (error) {
+      box.innerHTML = '<p class="empty">先执行 supabase/moments.sql 建记录表</p>';
+      return;
+    }
+    if (!data || !data.length) {
+      box.innerHTML = '<p class="empty">还没有记录，点右上角「记一笔」。</p>';
+      return;
+    }
+    box.innerHTML = data.map((m) => {
+      const dd = (m.happened_at || '').replace(/-/g, '.');
+      return '<div class="moment-card">'
+        + '<img src="' + esc(m.image_path) + '" alt="" loading="lazy" />'
+        + '<div class="mm-body"><p class="mm-cap">' + esc(m.caption || '那天') + '</p>'
+        + '<div class="mm-date">' + dd + ' · ' + esc(momentWho(m.owner)) + '</div></div>'
+        + '</div>';
+    }).join('');
+  }
+
+  function resetMomentForm() {
+    pickedMomentFile = null;
+    $('moment-image').value = '';
+    $('moment-caption').value = '';
+    $('moment-preview').hidden = true;
+    $('moment-preview-el').removeAttribute('src');
+    setMsg('moment-msg', '');
+    const today = new Date();
+    $('moment-date').value = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
+    $('moment-pick-hint').textContent = '一张就好';
+  }
+
+  $('go-moments').addEventListener('click', async () => {
+    $('menu-sheet').hidden = true;
+    $('moments-sheet').hidden = false;
+    $('moment-form').hidden = true;
+    resetMomentForm();
+    await loadMoments();
+  });
+  $('moments-close').addEventListener('click', () => { $('moments-sheet').hidden = true; });
+
+  $('moment-toggle').addEventListener('click', () => {
+    const f = $('moment-form');
+    f.hidden = !f.hidden;
+    if (!f.hidden) { resetMomentForm(); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+  $('moment-pick-image').addEventListener('click', () => $('moment-image').click());
+  $('moment-image').addEventListener('change', (e) => {
+    const f = (e.target.files || [])[0];
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) { setMsg('moment-msg', '照片建议小于 10MB'); return; }
+    pickedMomentFile = f;
+    $('moment-preview-el').src = URL.createObjectURL(f);
+    $('moment-preview').hidden = false;
+    $('moment-pick-hint').textContent = '已选择 1 张';
+  });
+
+  $('moment-save').addEventListener('click', async () => {
+    if (!pickedMomentFile) { setMsg('moment-msg', '先选一张照片'); return; }
+    const caption = $('moment-caption').value.trim();
+    const when = $('moment-date').value || null;
+    $('moment-save').disabled = true;
+    try {
+      setMsg('moment-msg', '正在上传照片…');
+      const url = await uploadImage(pickedMomentFile);
+      const { error } = await client.from('moments').insert({
+        owner: me.id, image_path: url, caption: caption, happened_at: when
+      });
+      if (error) throw error;
+      $('moment-form').hidden = true;
+      toast('已记下来');
+      loadMoments();
+    } catch (err) {
+      setMsg('moment-msg', friendlyError(err));
+    } finally {
+      $('moment-save').disabled = false;
+    }
   });
 
   /* ---------------- 退出 ---------------- */

@@ -49,7 +49,10 @@
           <p class="hi">当前账号</p>
           <p class="me-name" id="me-name">—</p>
         </div>
-        <button id="logout" class="link">退出</button>
+        <div class="top-actions">
+          <button id="menu-open" class="link">菜单</button>
+          <button id="logout" class="link">退出</button>
+        </div>
       </div>
       <nav class="tabs" id="tabs">
         <button class="tab active" data-tab="notes">我的笔记</button>
@@ -210,6 +213,101 @@
         <button class="btn primary block" type="submit">发送留言</button>
         <p class="msg" id="comment-msg"></p>
       </form>
+    </div>
+  </section>
+
+  <!-- 菜单 -->
+  <section id="menu-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="menu-close">关闭</button>
+      <span class="sheet-title">菜单</span>
+      <span class="sheet-tail"></span>
+    </div>
+    <div class="sheet-body">
+      <div class="list">
+        <button class="menu-row" id="go-loveclock">
+          <span class="menu-emoji">♥</span>
+          <span class="menu-main"><span class="menu-title">恋爱时间</span><span class="menu-sub">从 10.10 开始，一天一天数着</span></span>
+          <span class="menu-arrow">›</span>
+        </button>
+        <button class="menu-row" id="go-moments">
+          <span class="menu-emoji">▣</span>
+          <span class="menu-main"><span class="menu-title">恋爱记录</span><span class="menu-sub">照片、一句话、那天发生了什么</span></span>
+          <span class="menu-arrow">›</span>
+        </button>
+        <button class="menu-row" id="go-music">
+          <span class="menu-emoji">♪</span>
+          <span class="menu-main"><span class="menu-title">我们的歌单</span><span class="menu-sub">换歌、导入手机里的歌</span></span>
+          <span class="menu-arrow">›</span>
+        </button>
+      </div>
+      <p class="footnote">这两个页面只有你们两个人能看到。</p>
+    </div>
+  </section>
+
+  <!-- 恋爱时间 -->
+  <section id="loveclock-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="loveclock-close">返回</button>
+      <span class="sheet-title">恋爱时间</span>
+      <span class="sheet-tail"></span>
+    </div>
+    <div class="sheet-body">
+      <div class="clock-card">
+        <p class="clock-label">我们已经在一起</p>
+        <div class="clock-days"><span id="clock-days">0</span><small>天</small></div>
+        <p class="clock-since" id="clock-since">从 10.10 开始</p>
+        <div class="clock-timer" id="clock-timer">00:00:00</div>
+      </div>
+
+      <div class="clock-mini">
+        <div class="mini"><span id="clock-years">—</span><small>按年月算</small></div>
+        <div class="mini"><span id="clock-weekends">—</span><small>一起过的周末</small></div>
+        <div class="mini"><span id="clock-next">—</span><small>下一个纪念日</small></div>
+      </div>
+
+      <h3 class="sub">里程碑</h3>
+      <div id="clock-miles" class="list"></div>
+
+      <div class="card form compact">
+        <label class="field">
+          <span>在一起的日期</span>
+          <input type="date" id="love-start" />
+        </label>
+        <p class="row-sub">如果年份不对，在这里改成正确的那天，天数和纪念日会自动重算。</p>
+        <p class="msg" id="love-msg"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 恋爱记录 -->
+  <section id="moments-sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <button class="link" id="moments-close">返回</button>
+      <span class="sheet-title">恋爱记录</span>
+      <button class="link strong" id="moment-toggle">记一笔</button>
+    </div>
+    <div class="sheet-body">
+      <div id="moment-form" class="card form compact" hidden>
+        <div class="moment-pick">
+          <button class="btn small ghost" id="moment-pick-image">选择照片</button>
+          <input id="moment-image" type="file" accept="image/*" hidden />
+          <span class="row-sub" id="moment-pick-hint">一张就好</span>
+        </div>
+        <div id="moment-preview" class="editor-image" hidden><img id="moment-preview-el" alt="" /></div>
+        <label class="field">
+          <span>这一天</span>
+          <input type="date" id="moment-date" />
+        </label>
+        <label class="field">
+          <span>写一句话</span>
+          <input id="moment-caption" type="text" maxlength="60" placeholder="比如：第一次一起去海边" />
+        </label>
+        <button class="btn primary block" id="moment-save">保存这条记录</button>
+        <p class="msg" id="moment-msg"></p>
+      </div>
+
+      <div id="moments-grid" class="moments-grid"><p class="empty">还没有记录，点右上角「记一笔」。</p></div>
     </div>
   </section>
 

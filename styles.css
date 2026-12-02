@@ -537,3 +537,72 @@ body { background: transparent; }
   .ping-text { font-size: 34px; }
   .ping-ring { width: 300px; height: 300px; }
 }
+
+/* ---------- 菜单 ---------- */
+.top-actions { display: flex; gap: 4px; }
+.menu-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  background: rgba(255,255,255,.86); border: 1px solid rgba(255,255,255,.7);
+  border-radius: 16px; padding: 14px 16px; font-family: inherit; text-align: left;
+  cursor: pointer; min-height: 64px;
+}
+.menu-row:active { transform: scale(.99); }
+.menu-emoji {
+  flex: 0 0 38px; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; font-size: 17px;
+  background: linear-gradient(135deg, #ff5f8f, #ffb3c1);
+}
+.menu-main { flex: 1; display: grid; gap: 3px; }
+.menu-title { font-size: 16px; font-weight: 700; color: var(--text); }
+.menu-sub { font-size: 12px; color: var(--muted); }
+.menu-arrow { color: #c7c7cc; font-size: 22px; }
+.sheet-tail { width: 46px; }
+
+/* ---------- 恋爱时间 ---------- */
+.clock-card {
+  border-radius: 24px; padding: 26px 18px 22px; text-align: center; color: #fff;
+  background:
+    radial-gradient(120% 90% at 50% -10%, #ffd2de 0%, #ff9bb6 40%, #ff5f8f 100%);
+  box-shadow: 0 18px 40px rgba(255,95,143,.28);
+}
+.clock-label { margin: 0; font-size: 13px; letter-spacing: 2px; opacity: .92; }
+.clock-days { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 8px 0 2px; }
+.clock-days span { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
+.clock-days small { font-size: 16px; font-weight: 600; opacity: .9; }
+.clock-since { margin: 0; font-size: 13px; opacity: .85; }
+.clock-timer {
+  margin-top: 14px; font-size: 18px; letter-spacing: 2px;
+  font-variant-numeric: tabular-nums; opacity: .95;
+}
+
+.clock-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.mini {
+  background: rgba(255,255,255,.86); border-radius: 14px; padding: 12px 8px; text-align: center;
+}
+.mini span { display: block; font-size: 15px; font-weight: 700; color: #ff3d78; }
+.mini small { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+.mile-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(255,255,255,.86); border-radius: 14px; padding: 12px 14px;
+}
+.mile-row .m-name { font-size: 14px; font-weight: 600; }
+.mile-row .m-date { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.mile-row .m-state { font-size: 13px; color: #ff3d78; font-weight: 600; }
+.mile-row.past { opacity: .72; }
+.mile-row.past .m-state { color: var(--muted); }
+
+/* ---------- 恋爱记录 ---------- */
+.moments-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.moment-card {
+  background: rgba(255,255,255,.9); border-radius: 16px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.7); cursor: pointer;
+}
+.moment-card img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #f2f2f7; }
+.moment-card .mm-body { padding: 9px 11px 11px; }
+.moment-card .mm-cap { font-size: 13px; font-weight: 600; line-height: 1.4; margin: 0; word-break: break-word; }
+.moment-card .mm-date { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.moment-pick { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.moment-detail img { width: 100%; border-radius: 14px; display: block; }
+.moment-detail h3 { margin: 12px 0 4px; font-size: 17px; }
+.moment-detail p { margin: 0; color: var(--muted); font-size: 13px; }
