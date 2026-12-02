@@ -636,7 +636,7 @@
     setTimeout(paintMusic, 60);
   });
   $('m-next').addEventListener('click', () => playTrack(trackIndex + 1, true));
-  $('m-open').addEventListener('click', () => { renderPlaylist(); $('music-sheet').hidden = false; });
+  $('m-open').addEventListener('click', () => { renderPlaylist(); renderMinePlaylist(); $('music-sheet').hidden = false; });
   $('music-bar').addEventListener('click', (e) => {
     if (e.target.closest('.m-text') || e.target.closest('.m-disc')) openPlayer(tracks[trackIndex]);
   });
@@ -672,6 +672,49 @@
     addTrack(id);
     $('music-link').value = '';
   });
+
+  /* 你分享的网易云歌单「我喜欢的音乐」 */
+  const MY_PLAYLIST = {
+    id: 7738577394,
+    songs: [
+      { id: 1361988914, name: '孤单心事', artist: '颜人中' },
+      { id: 2101853004, name: 'Spotlight', artist: '蔡徐坤' },
+      { id: 287063, name: '我怀念的', artist: '孙燕姿' },
+      { id: 2733718147, name: 'Jasmine', artist: '蔡徐坤' },
+      { id: 1392908905, name: '追光者', artist: '岑宁儿' },
+      { id: 1807799505, name: '唯一', artist: '告五人' },
+      { id: 187092, name: '至少还有你 (Live)', artist: '张国荣' },
+      { id: 109311, name: '爱的箴言', artist: '罗大佑' },
+      { id: 1433876032, name: '夜的钢琴曲（五）', artist: 'Adria' },
+      { id: 1926623288, name: '小胡同', artist: '郑润泽' },
+      { id: 1355860112, name: '寂寞寂寞不好', artist: '曹格' },
+      { id: 1400259397, name: '有我呢', artist: '郭一凡' },
+      { id: 475479888, name: '在你的身边', artist: '盛哲' },
+      { id: 65769, name: '不如不见', artist: '陈奕迅' },
+      { id: 5237823, name: '可惜不是你', artist: '梁静茹' },
+      { id: 2133004209, name: '2U', artist: 'JK' },
+      { id: 1493976789, name: 'My love', artist: '颜人中' },
+      { id: 32408458, name: '约定', artist: 'EXO' },
+      { id: 26428033, name: '蝴蝶少女 (Don\'t Go)', artist: 'EXO' },
+      { id: 526081120, name: 'Universe', artist: 'EXO' },
+      { id: 26428032, name: 'Baby, Don\'t Cry (人鱼的眼泪)', artist: 'EXO' },
+      { id: 1827600686, name: '还是会想你', artist: '林达浪 / h3R3' }
+    ]
+  };
+
+  function renderMinePlaylist() {
+    $('pl-list').innerHTML = MY_PLAYLIST.songs.map((s, i) => `
+      <a class="row music-row" href="https://music.163.com/song?id=${s.id}" target="_blank" rel="noopener">
+        <div class="music-meta">
+          <div class="row-title">${i + 1}. ${s.name}</div>
+          <div class="row-sub">${s.artist}</div>
+        </div>
+        <span class="row-sub">打开 ›</span>
+      </a>`).join('');
+    if (!$('pl-frame').src) {
+      $('pl-frame').src = 'https://music.163.com/outchain/player?type=0&id=' + MY_PLAYLIST.id + '&auto=0&height=430';
+    }
+  }
 
   boot();
  })();

@@ -274,6 +274,9 @@ html, body {
 
 .player-card { padding: 0; overflow: hidden; border-radius: 14px; }
 #m-frame { display: block; width: 100%; height: 90px; border: 0; }
+#pl-frame { display: block; width: 100%; height: 430px; border: 0; }
+a.music-row { text-decoration: none; color: inherit; }
+a.music-row:hover { background: #fff8fa; }
 
 @media (max-width: 420px) {
   .shell { padding: 0 14px 24px; }
